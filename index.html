@@ -39,7 +39,31 @@
 </form>
 </section>
 </main>
-<main id="room" hidden><header id="bar"></header><div id="stage"></div><footer id="controls"></footer></main>
+<main id="room" hidden>
+  <header id="bar"></header>
+  <div id="stage"></div>
+  <footer id="controls"></footer>
+  <aside id="tableChat" aria-labelledby="chatHeading" hidden>
+    <div class="chatTop">
+      <svg class="icon" aria-hidden="true"><use href="#chat"/></svg>
+      <h2 id="chatHeading">Table chat</h2>
+      <button type="button" id="hideChat" data-do="chat" aria-label="Close chat"><svg class="icon" aria-hidden="true"><use href="#x"/></svg></button>
+    </div>
+    <div id="messages" role="log" aria-label="Table messages" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+    <div id="emptyChat">
+      <svg class="icon" aria-hidden="true"><use href="#chat"/></svg>
+      <b>Say hello</b>
+      <p>Everyone at this table can see your messages.</p>
+    </div>
+    <button id="jumpChat" type="button" hidden>New messages ↓</button>
+    <form id="say">
+      <input aria-label="Message" id="msg" placeholder="Message the table" autocomplete="off" enterkeyhint="send" required maxlength="200">
+      <button type="submit" id="sendChat" class="gold" aria-label="Send message" disabled>
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3 3 10l7.5 3.5L14 21zM10.5 13.5 21 3"/></svg>
+      </button>
+    </form>
+  </aside>
+</main>
 <dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
 <script>/*CLIENT*/</script>
 </body></html>

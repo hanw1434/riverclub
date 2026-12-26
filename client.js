@@ -16,7 +16,7 @@ const offline=typeof offlineCall==='function'
 const opts=(game,all)=>Object.entries(games).filter(([v])=>all||(!land(v)&&v!=='party')).map(([v,n])=>`<option value="${v}" ${game===v?'selected':''}>${n}</option>`).join('')
 const codeFrom=t=>{try{t=new URL(t).searchParams.get('table')||t}catch{}return t.trim().toUpperCase().replace(/[-\s]/g,'')}
 const link=()=>location.origin+location.pathname+'?table='+r.code
-let joining=false,r=null,token='',polling=false,busy=false,activeModal='',selected=[],stamp=0,offset=0,toastTimer,seenChat=''
+let joining=false,r=null,token='',polling=false,busy=false,activeModal='',selected=[],stamp=0,offset=0,toastTimer
 function toast(msg){
   clearTimeout(toastTimer)
   const el=$('toast');($('modal').open?$('modal'):document.body).append(el)
@@ -95,11 +95,7 @@ function receive(next){
  r=next;offset=r.now-Date.now()
  $('lobby').hidden=true;$('room').hidden=false
  if(!old||old.turn!==r.turn||old.host!==r.host||old.claimable!==r.claimable||JSON.stringify([old.players,old.settings,old.hand?.phase,old.hand?.submitted])!==JSON.stringify([r.players,r.settings,r.hand?.phase,r.hand?.submitted]))render()
- if(r.chat.length&&seenChat!==JSON.stringify(r.chat)){
-  seenChat=JSON.stringify(r.chat)
-  if(activeModal==='chat')messages()
-  else if(old)$('chatbtn').style.color='var(--gold)'
- }
+ updateChat(r.chat)
 }
 $('entry').onsubmit=async e=>{
  e.preventDefault();if(busy)return
@@ -245,7 +241,8 @@ function renderParty(){
 
 function render(){
  const s=r.settings,h=r.hand,p=player(r.me)
- $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push')+`<button id="chatbtn" aria-label="Chat" data-do="chat">${icon('chat')}</button>`)+btn('menu',icon('menu')+'Table')
+ $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push'))+`<button id="chatbtn" type="button" aria-controls="tableChat" data-do="chat">${icon('chat')}<span>Chat</span><b id="chatCount" hidden></b></button>`+btn('menu',icon('menu')+'Table')
+ chatBadge()
  if(isParty())return renderParty()
  const ps=r.players.slice().sort((a,b)=>(a.seat-r.me+10)%10-(b.seat-r.me+10)%10)
  $('stage').className=(isLand()?'land ':'')+(ps.length>6?'crowded ':'')+(s.variant==='bomb'?'double':drawGame(s.variant)?'drawtable':s.variant==='red'?'redtable':'')
@@ -289,9 +286,93 @@ function menu(){
  `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()&&!isParty()?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
  (!idle()?'<p class="hint">Leave or change games between hands.</p>':''),'menu')
 }
-function messages(){
- $('messages').innerHTML=r.chat.map(m=>`<p class="notes"><b>${esc(m.name)}</b> ${esc(m.text)}</p>`).join('')||'No messages yet.'
- $('messages').scrollTop=$('messages').scrollHeight
+// The composer lives outside the game renderer so deals never clear a draft.
+const wideChat=matchMedia('(min-width: 960px)')
+const chatPanel=$('tableChat'),chatLog=$('messages'),chatInput=$('msg')
+let chatSending=false,unread=0,lastChatId=0,chatStarted=false
+const chatTime=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'})
+function chatBadge(){
+ const toggle=$('chatbtn')
+ if(!toggle)return
+ toggle.setAttribute('aria-expanded',String(!chatPanel.hidden))
+ toggle.setAttribute('aria-label',unread?'Chat, '+unread+' unread':'Chat')
+ $('chatCount').hidden=!unread
+ $('chatCount').textContent=unread||''
+}
+function readLatest(){
+ chatLog.scrollTop=chatLog.scrollHeight
+ $('jumpChat').hidden=true
+ unread=0
+ chatBadge()
+}
+function showChat(open){
+ chatPanel.hidden=!open
+ $('room').classList.toggle('withChat',open)
+ if(open)readLatest()
+ else chatBadge()
+}
+function defaultChat(){
+ showChat(wideChat.matches&&get('sidebar')!=='closed')
+}
+wideChat.addEventListener('change',defaultChat)
+$('jumpChat').onclick=readLatest
+const atBottom=()=>chatLog.scrollHeight-chatLog.scrollTop-chatLog.clientHeight<36
+chatLog.onscroll=()=>{
+ if(!chatPanel.hidden&&atBottom())$('jumpChat').hidden=true
+}
+chatPanel.onkeydown=e=>{
+ if(e.key==='Escape')$('hideChat').click()
+}
+function updateChat(list){
+ const first=!chatStarted
+ if(first){
+  chatStarted=true
+  defaultChat()
+  if(offline)$('emptyChat').querySelector('p').textContent='This practice chat stays in this tab.'
+ }
+ const mine=player(r.me).name
+ const follow=first||atBottom()
+ let added=0,own=false
+ for(const [index,message] of list.entries()){
+  // Old rooms may still contain messages from before the sequence field.
+  const id=message.id??index+1
+  if(id<=lastChatId)continue
+  lastChatId=id
+  const self=message.name===mine
+  const item=document.createElement('div')
+  item.className='chatLine'+(self?' self':'')
+  const time=message.at?'<time>'+esc(chatTime.format(message.at))+'</time>':''
+  item.innerHTML='<div><b>'+esc(message.name)+(self?' (you)':'')+'</b>'+time+'</div><p dir="auto">'+esc(message.text)+'</p>'
+  chatLog.append(item)
+  if(self)own=true
+  else added++
+ }
+ while(chatLog.childElementCount>40)chatLog.firstElementChild.remove()
+ $('emptyChat').hidden=!!chatLog.childElementCount
+ if(chatPanel.hidden){
+  if(!first)unread+=added
+  chatBadge()
+ }else if(follow||own)readLatest()
+ else if(added)$('jumpChat').hidden=false
+}
+function chatReady(){
+ $('sendChat').disabled=chatSending||!chatInput.value.trim()
+}
+chatInput.oninput=chatReady
+$('say').onsubmit=async event=>{
+ event.preventDefault()
+ const draft=chatInput.value
+ if(!r||chatSending||!draft.trim())return
+ chatSending=true
+ chatReady()
+ try{
+  // Sending chat must not lock betting controls or replay stale game state.
+  const result=await post({op:'chat',token,code:r.code,text:draft})
+  updateChat(result.chat)
+  if(chatInput.value===draft)chatInput.value=''
+  if(result.turn!==r.turn)poll()
+ }catch(err){toast(err.message)}
+ finally{chatSending=false;chatReady()}
 }
 function adjust(value){
  const l=r.legal
@@ -339,12 +420,16 @@ document.addEventListener('click',async e=>{
    const hands=[...(h?[{number:r.number,log:h.log}]:[]),...r.history]
    return showModal('Hand history',hands.map((v,i)=>`<details ${i?'':'open'}><summary>Hand #${v.number}</summary><p>${v.log.map(esc).join('<br>')||'Bidding begins'}</p></details>`).join('')||'No hands yet.','history')
   }
-  case 'chat':
-   hit.style.color=''
-   showModal('Table chat','<div id="messages"></div><form id="say" class="row"><input aria-label="Message" id="msg" placeholder="Send a message" required maxlength="200"><button class="gold">Send</button></form>','chat')
-   messages()
-   $('say').onsubmit=event=>{event.preventDefault();if(busy)return;send('chat',{text:$('msg').value});$('msg').value=''}
-   return $('msg').focus()
+  case 'chat':{
+   const open=chatPanel.hidden
+   if(wideChat.matches)save('sidebar',open?'open':'closed')
+   showChat(open)
+   if(open){
+    chatPanel.scrollIntoView({block:'nearest'})
+    if(wideChat.matches)chatInput.focus({preventScroll:true})
+   }else $('chatbtn').focus({preventScroll:true})
+   return
+  }
   case 'switch':{
    const s=r.settings
    showModal('Change game',`<label>Next deal<span class="field"><select id="nextgame">${opts(s.variant,false)}</select>${icon('cards')}${icon('down').replace('icon','icon end')}</span></label>

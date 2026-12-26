@@ -1,4 +1,4 @@
-
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Readable} from 'node:stream'
@@ -42,3 +42,33 @@ test('generated server and SQLite adapter support two private seats',async()=>{
  assert.deepEqual(second.hand.seats[first.me].cards,[null,null])
 })
 
+
+test('one persistent chat panel outside the table renderer, escaped text and stable unread state',()=>{
+ const src=readFileSync('client.js','utf8')
+ const html=readFileSync('index.html','utf8')
+ assert.equal(html.match(/id="tableChat"/g).length,1)
+ assert.ok(html.includes('<footer id="controls"></footer>\n  <aside id="tableChat"'))
+ const section=src.slice(src.indexOf('const wideChat='),src.indexOf('function adjust('))
+ const el=()=>({hidden:false,children:[],classList:{toggle(){}},setAttribute(){},value:'',
+   append(item){this.children.push(item)},get childElementCount(){return this.children.length}})
+ const nodes={}
+ const $=id=>nodes[id]??=el()
+ const update=new Script(section+';({updateChat,showChat})').runInNewContext({
+  $,get:()=>null,player:()=>({name:'Me'}),r:{me:0},offline:false,esc:x=>x.replaceAll('<','&lt;'),
+  document:{createElement:el},matchMedia:()=>({matches:true,addEventListener(){}})
+ })
+ update.updateChat([])
+ assert.equal($('tableChat').hidden,false)
+ $('msg').value='unsent draft'
+ update.showChat(false)
+ const chat=[{name:'<img>',text:'<script>',id:1}]
+ update.updateChat(chat)
+ update.updateChat(chat)
+ assert.equal($('chatCount').textContent,1)
+ assert.equal($('messages').childElementCount,1)
+ assert.ok(!$('messages').children[0].innerHTML.includes('<script>'))
+ assert.ok(!$('messages').children[0].innerHTML.includes('<img>'))
+ update.showChat(true)
+ assert.equal($('chatCount').hidden,true)
+ assert.equal($('msg').value,'unsent draft')
+})

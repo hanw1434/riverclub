@@ -127,7 +127,10 @@ function change(r,p,b,now){
       const msg=typeof b.text==='string'?b.text.trim():''
       requireThat(msg.length>0&&msg.length<=200,'Messages can have 1 to 200 characters')
       requireThat(!p.sent||now-p.sent>600,'Please slow down')
-      p.sent=now;r.chat.push({name:p.name,text:msg});r.chat=r.chat.slice(-40)
+      p.sent=now
+      const id=(r.chat.at(-1)?.id??r.chat.length)+1
+      r.chat.push({id,at:now,name:p.name,text:msg})
+      r.chat=r.chat.slice(-40)
       break
     }
     default:throw Error('Unknown request')

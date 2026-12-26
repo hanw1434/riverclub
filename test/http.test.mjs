@@ -308,3 +308,44 @@ test('one lobby cycles through every poker game with identical seats, balances a
  }
  assert.equal(state.history.length,6)
 })
+
+for(const variant of ['land3','land4','nlh','pine','plo','bomb','red','drawmaha','draw27','party']){
+ test(variant+' chat stays in the room and leaves a live turn intact',async t=>{
+  const {host,ok,post}=await fixture(t,variant)
+  await ok(1,'join',{name:'Ben'})
+  if(['land3','land4','party'].includes(variant))await ok(2,'join',{name:'Cal'})
+  if(variant==='land4')await ok(3,'join',{name:'Dana'})
+  const first=await ok(0,'deal',{turn:host.turn})
+  const text='Nice hand <3 & good luck!'
+  const sent=await ok(1,'chat',{text})
+  const after=await ok(0,'state')
+  assert.equal(after.chat[0].name,'Ben')
+  assert.equal(after.chat[0].text,text)
+  assert.equal(after.chat[0].at,sent.now)
+  assert.deepEqual(after.hand,first.hand)
+  assert.deepEqual(after.legal,first.legal)
+  assert.equal(after.turn,first.turn)
+  assert.equal(after.deadline,first.deadline)
+  assert.equal((await post(11,'chat',{text:'outsider'})).ok,false)
+  assert.equal((await post(0,'chat',{text:'a'.repeat(201)})).ok,false)
+  const reply=await ok(0,'chat',{text:'Thanks!'})
+  assert.deepEqual(reply.chat.map(m=>m.id),[1,2])
+  assert.deepEqual((await ok(1,'state')).chat,reply.chat)
+ })
+}
+
+test('chat survives game changes and repeated messages have distinct IDs beyond the history limit',async t=>{
+ const {ok}=await fixture(t,'nlh')
+ const now=Date.now
+ let time=now()
+ t.after(()=>{Date.now=now})
+ Date.now=()=>time
+ for(let i=0;i<43;i++){
+  await ok(0,'chat',{text:'gg'})
+  time+=1000
+ }
+ const next=await ok(0,'game',{settings:{variant:'red'}})
+ assert.equal(next.chat.length,40)
+ assert.equal(next.chat[0].id,4)
+ assert.equal(next.chat.at(-1).id,43)
+})
