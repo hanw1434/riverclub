@@ -5,7 +5,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
 const crest='<svg aria-hidden="true"><use href="#crest"/></svg>'
 const btn=(a,label,cls='',off=false)=>`<button type="button" data-do="${a}" class="${cls}" ${off?'disabled':''}>${label}</button>`
-const games={nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',land3:'Fight the Landlord · 3 players',land4:'Fight the Landlord · 4 players'}
+const games={nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players'}
 const land=v=>v?.startsWith('land')
 const fmt=n=>n.toLocaleString('en-US')
 const get=k=>{try{return localStorage.getItem('club:'+k)}catch{return null}}
@@ -41,12 +41,19 @@ function rules(){
   land4:'Two 54-card decks. Deal 25 each, eight more for the landlord. Bombs have 4–8 cards. Longer beats shorter, then higher rank wins. Only 6+ card bombs and the four-joker rocket double the stake. Same-color jokers can pair. Only pair wings are allowed. No quad attachments, instant-win declarations or bomb limits.'
  }
  const section=(title,body,open=false)=>`<details ${open?'open':''}><summary>${title}</summary><p>${body}</p></details>`
- const common=section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, red joker. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
+ const common=section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, colorful joker. Both jokers show a J with a jester’s cap. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
  const extras=section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. In Hold’em and Pineapple, win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. Pineapple requires a completed discard. No bounty on split pots.')
  const general=section('Table controls','Play chips and points only. Share a table code or invite link. The host deals each hand, can add practice players, and can switch poker games between hands. The 60-second timer checks or folds in poker, discards the first card if needed, or passes or leads in Landlord. A poker timeout sits you out next hand. Rejoin from Table. After 90 seconds without the host another player can claim the role.')
  showModal('How to play',section(games[v],descriptions[v],true)+(land(v)?common:extras)+general+Object.keys(games).filter(g=>g!==v).map(g=>section(games[g],descriptions[g])).join('')+(land(v)?extras:common),'rules')
 }
-$('game').innerHTML=opts('nlh',true)
+const smallMenu=matchMedia('(max-width: 410px)')
+function populateGames(){
+ const selectedGame=$('game').value||'nlh'
+ const options=opts(selectedGame,true)
+ $('game').innerHTML=smallMenu.matches?options.replace(/([34]) players/g,'$1P'):options
+}
+populateGames()
+smallMenu.addEventListener('change',populateGames)
 $('nickname').value=get('name')||''
 function configure(){
  const v=$('game').value,bomb=v==='bomb'
@@ -127,11 +134,20 @@ const isHost=()=>r.host===r.me
 const isLand=()=>land(r.settings.variant)
 const idle=()=>!r.hand||r.hand.phase==='complete'
 const ready=()=>r.players.filter(p=>!p.away&&(isLand()||p.stack>0)).length
+const jokerCap=`<svg aria-hidden="true" class="cap" viewBox="0 0 32 26">
+ <path fill="var(--left,currentColor)" d="M9 20Q9 10 3 10Q9 4 16 14L16 20Z"/>
+ <path fill="var(--right,currentColor)" d="M23 20Q23 10 29 10Q23 4 16 14L16 20Z"/>
+ <path fill="var(--middle,currentColor)" d="M12 20Q10 9 16 3Q22 9 20 20Z"/>
+ <path fill="currentColor" d="M8 21h16v4H8z"/>
+ <g fill="var(--bell,currentColor)"><circle cx="3" cy="11" r="2.6"/><circle cx="16" cy="3" r="2.6"/><circle cx="29" cy="11" r="2.6"/></g>
+</svg>`
 function card(c,index,action){
- const joker=c?.[1]==='j',rank=joker?(c[0]==='X'?'B':'R'):c?.[0]==='T'?'10':c?.[0]
- const suit={s:'♠',d:'♦',c:'♣',h:'♥',j:'★'}[c?.[1]]
- const label=joker?(rank==='B'?'Black':'Red')+' joker':c||'Face down'
- const cls='card '+(!c?'back':('hd'.includes(c[1])||c[0]==='Y'?'red':'')),body=c?rank+'<i>'+suit+'</i>':''
+ const joker=c?.[1]==='j',high=c==='Yj'
+ const rank=c?.[0]==='T'?'10':c?.[0]
+ const suit={s:'♠',d:'♦',c:'♣',h:'♥'}[c?.[1]]
+ const label=joker?(high?'Colorful joker (high)':'Black joker (low)'):c||'Face down'
+ const cls='card '+(!c?'back':joker?(high?'joker colorful':'joker black'):'hd'.includes(c[1])?'red':'')
+ const body=!c?'':joker?'<span class="joker-rank">J</span>'+jokerCap:rank+'<i>'+suit+'</i>'
  return action?`<button data-do="${action}:${index}" aria-label="${label}" aria-pressed="${selected.includes(index)}" class="${cls} ${selected.includes(index)?'selected':''}">${body}</button>`:`<span class="${cls}" aria-label="${label}">${body}</span>`
 }
 function cards(a,cls='',action=''){return `<div class="cards ${cls}">${a.map((c,i)=>card(c,i,action)).join('')}</div>`}

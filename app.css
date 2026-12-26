@@ -147,3 +147,20 @@ footer{min-height:108px;border-top:1px solid var(--line);padding-bottom:max(14px
  .crowded .mine .hand .card{height:39px}.double .center{gap:3px}
  .land .center{gap:4px}
 }
+
+/* Keep the joker's rank and cap inside the exposed edge of overlapping cards. */
+.card.joker{--ink-joker:#101216}
+.card.joker.colorful{--ink-joker:#932989;--left:#dc254c;--middle:#6544da;--right:#008781;--bell:#d67a00}
+.joker-rank,.joker .cap{color:var(--ink-joker);width:1em;flex:none;text-align:center}
+.joker-rank{font-weight:900;line-height:1}
+.joker .cap{height:.81em;margin-top:.08em}
+@supports (background-clip:text){
+ .colorful .joker-rank{background:linear-gradient(150deg,#d61048 30%,#8021b6 50%,#1159c9 65%,#00734f 80%);background-clip:text;color:transparent}
+}
+@media(forced-colors:active){.colorful .joker-rank{background:none;color:ButtonText;text-decoration:underline}}
+@media(max-width:450px){
+ .field.game>.icon:first-child{display:none}
+ .field.game #game{padding:0 29px 0 10px}
+ .field.game>.end{right:7px}
+}
+@media(max-width:359px){.field.game #game{font-size:14px}}
