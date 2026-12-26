@@ -1,0 +1,21 @@
+{
+  "name": "riverclub",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "node server.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "build": "node scripts/build.mjs && node scripts/validate-artifact.mjs",
+    "rename": "node scripts/rename.mjs",
+    "prestart": "npm run build",
+    "predev": "npm run build",
+    "preshare": "npm run build",
+    "share": "node scripts/share.mjs",
+    "pretest": "node scripts/build.mjs",
+    "build:hatchable": "node scripts/hatchable.mjs"
+  }
+}

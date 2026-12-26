@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#081f20"><title>__BRAND__</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext x='3' y='33' fill='%23f8c66e' font-size='38'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+<style>/*STYLE*/</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="crest" viewBox="0 0 100 100"><path fill="currentColor" d="M50 3C40 19 5 39 5 60c0 7 2 12 6 16C21 59 50 60 58 48c-1 12-34 15-38 33 10 4 22-2 27-11-1 10-4 18-13 25h32C47 80 51 61 80 57 72 60 66 65 65 77c12 12 31 3 30-17C93 39 60 19 50 3Z"/><path fill="#123130" d="m46 32 4-12 4 12 11 4-11 3-4 10-4-10-11-3Z"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+<symbol id="join" viewBox="0 0 24 24"><path d="M12 4h8v16h-8M3 12h12m-5-5 5 5-5 5"/></symbol>
+<symbol id="cards" viewBox="0 0 24 24"><rect width="12" height="16" x="9" y="5" rx="2" transform="rotate(10 15 13)"/><path d="m7 19-2-1L2 5q0-1 2-1l9-2 1 1"/><path fill="currentColor" stroke="none" d="m15 9 2.5 4-3 3.5L12 13Z"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 4q0-2-3-2H5Q2 2 2 5v8q0 3 3 3"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="chat" viewBox="0 0 24 24"><path d="M3 5q0-2 3-2h12q3 0 3 3v9q0 3-3 3H9l-6 4Z"/></symbol>
+</defs></svg>
+<main id="lobby">
+<button class="glass help" data-do="rules"><svg class="icon"><use href="#book"/></svg>How to play</button>
+<div class="lockup"><div class="mark"><i></i><svg><use href="#crest"/></svg><i></i></div><h1>__BRAND__</h1><div class="sub">Private card tables</div></div>
+<section class="panel">
+<div class="tabs"><button data-do="new" class="on"><svg class="icon"><use href="#plus"/></svg>Create table</button><button data-do="join"><svg class="icon"><use href="#join"/></svg>Join table</button></div>
+<form id="entry">
+<label>Display name<span class="field"><svg class="icon"><use href="#user"/></svg><input id="nickname" required placeholder="Enter your name" autocomplete="nickname" maxlength="20"></span></label>
+<div id="joining" hidden><label>Table code<input id="code" maxlength="1200" placeholder="8-character code or invite link" autocomplete="off"></label></div>
+<div id="creating">
+<label>Game<span class="field game"><svg class="icon"><use href="#cards"/></svg><select id="game"></select><svg class="icon end"><use href="#down"/></svg></span></label>
+<div id="poker">
+<div class="grid"><label id="sbl">Small blind<input id="sb" type="number" value="10" min="1" required></label><label id="bbl">Big blind<input id="bb" type="number" min="1" value="20" required></label><label id="antel" hidden>Ante<input id="ante" type="number" value="100" min="1"></label><label>Buy-in<input id="stack" type="number" min="2" max="100000000" value="2000" required></label></div>
+<div class="line seats">Max players<div class="step"><button type="button" aria-label="Fewer players" data-do="less">−</button><output id="cap">6</output><button type="button" aria-label="More players" data-do="more">+</button></div></div>
+<label class="line" id="strow">Allow straddle <small>2 BB</small><input class="switch" type="checkbox" id="straddle"></label>
+<label class="line" id="borow">7–2 bounty <small>3 BB</small><input class="switch" type="checkbox" id="bounty"></label>
+</div>
+<p id="detail" hidden></p>
+</div>
+<button id="submit" class="gold">Create table</button>
+</form>
+</section>
+</main>
+<main id="room" hidden><header id="bar"></header><div id="stage"></div><footer id="controls"></footer></main>
+<dialog id="modal"></dialog><div id="toast" role="status" hidden></div>
+<script>/*CLIENT*/</script>
+</body></html>

@@ -1,0 +1,7 @@
+.git
+.sites-runtime
+dist
+outputs
+*.sqlite*
+.env*
+.openai

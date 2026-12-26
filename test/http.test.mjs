@@ -1,0 +1,191 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
+import { handler } from '../service.mjs';
+
+// Run the Worker handler and real room migration with an in-memory D1 adapter.
+async function fixture(t, variant = 'pine', capacity = 10) {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  db.exec(readFileSync(new URL('../drizzle/0000_rooms.sql', import.meta.url), 'utf8'));
+  const DB = {
+    prepare(sql) {
+      const stmt = db.prepare(sql);
+      const bind = (...args) => ({
+        bind,
+        async first(column) {
+          const row = stmt.get(...args);
+          return (column ? row?.[column] : row) ?? null;
+        },
+        async run() { return {success:true, meta:stmt.run(...args)}; }
+      });
+      return bind();
+    }
+  };
+  const tokens = Array.from({length:12}, () => crypto.randomUUID());
+  let code;
+  async function post(id, op, extra = {}) {
+    const request = new Request('https://example.org/api', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body:JSON.stringify({op, token:tokens[id], code, ...extra})
+    });
+    const response = await handler(request, {DB});
+    const text = await response.text();
+    for (const token of tokens) assert.ok(!text.includes(token), 'Session token leaked');
+    const body = JSON.parse(text);
+    if (!response.ok) assert.ok(body.error, 'Failure needs an error message');
+    else assert.ok(!body.error, 'Unexpected error on success');
+    return {ok:response.ok, body};
+  }
+  async function ok(...args) {
+    const result = await post(...args);
+    assert.ok(result.ok, args[1] + ': ' + result.body.error);
+    return result.body;
+  }
+  const host = await ok(0, 'create', {name:'Ada', settings:{
+    variant, sb:10, bb:20, ante:100, bounty:false, straddle:variant !== 'bomb', stack:2000, capacity
+  }});
+  code = host.code;
+  assert.ok(code);
+  assert.equal(host.me, host.host);
+  return {post, ok, host};
+}
+
+test('two sessions play Pineapple with private cards, public discards and turn enforcement', async t => {
+  const {post, ok, host} = await fixture(t);
+  const guest = await ok(1, 'join', {name:'Ben'});
+  assert.notEqual(host.me, guest.me);
+  assert.equal((await post(1, 'deal', {turn:guest.turn})).ok, false);
+  let state = await ok(0, 'deal', {turn:guest.turn});
+  const other = await ok(1, 'state');
+  for (const [self, peer] of [[state,other], [other,state]]) {
+    assert.equal(self.hand.phase, 'preflop');
+    assert.ok(!('deck' in self.hand));
+    assert.equal(self.hand.seats[self.me].cards.length, 3);
+    assert.ok(self.hand.seats[self.me].cards.every(Boolean));
+    assert.deepEqual(self.hand.seats[peer.me].cards, [null,null,null]);
+  }
+  const ids = new Map([[host.me,0],[guest.me,1]]);
+  const discards = [];
+  const streets = new Set();
+  while (state.hand.phase !== 'complete') {
+    const seat = state.hand.actor;
+    const id = ids.get(seat);
+    const {legal,turn,hand} = await ok(id, 'state');
+    const action = legal.discard ? 'discard' : legal.call ? 'call' : 'check';
+    const payload = {turn,action,amount:0};
+    if (legal.discard) {
+      assert.equal(hand.boards[0].length, 5);
+      discards.push(seat);
+    }
+    if (!streets.size) {
+      assert.equal((await post(1 - id, 'act', payload)).ok, false);
+      assert.equal((await post(11, 'act', payload)).ok, false);
+    }
+    streets.add(hand.phase);
+    state = await ok(id, 'act', payload);
+    assert.notEqual(state.turn, turn);
+    assert.equal((await post(id, 'act', payload)).ok, false);
+    if (legal.discard) {
+      const peer = await ok(1 - id, 'state');
+      assert.equal(peer.hand.seats[seat].discard, hand.seats[seat].cards[0]);
+      assert.deepEqual(peer.hand.seats[seat].cards, [null,null]);
+    }
+  }
+  assert.deepEqual([...streets], ['preflop','flop','turn','discard','river']);
+  assert.deepEqual(discards, [state.hand.sb,state.hand.bb]);
+  assert.equal(state.players.reduce((sum,p) => sum+p.stack, 0), 4000);
+  assert.ok(state.hand.winners.length);
+  assert.deepEqual((await ok(1, 'state')).hand.winners, (await ok(0, 'state')).hand.winners);
+});
+
+test('concurrent joins respect capacity and duplicate moves commit once', async t => {
+  const {post, ok, host} = await fixture(t, 'nlh', 2);
+  const joins = await Promise.all([1,2].map(id => post(id, 'join', {name:'Guest'+id})));
+  assert.equal(joins.filter(r => r.ok).length, 1);
+  const guestId = joins[0].ok ? 1 : 2;
+  const lobby = await ok(0, 'state');
+  assert.equal(lobby.players.length, 2);
+  const {hand,turn} = await ok(0, 'deal', {turn:lobby.turn});
+  const actorId = hand.actor === host.me ? 0 : guestId;
+  const attempts = await Promise.all([0,1].map(() => post(actorId,'act',{turn,action:'call'})));
+  assert.equal(attempts.filter(r => r.ok).length, 1);
+  assert.equal((await ok(guestId, 'state')).hand.pot, 40);
+});
+
+test('ten independent clients can play a full double-board bomb pot', async t => {
+  const {ok, host} = await fixture(t, 'bomb');
+  const ids = new Map([[host.me,0]]);
+  await Promise.all(Array.from({length:9}, async (_,i) => ids.set((await ok(i+1,'join',{name:'Guest'+i})).me, i+1)));
+  assert.equal(ids.size, 10);
+  let state = await ok(0, 'deal', {turn:(await ok(0,'state')).turn});
+  assert.equal(state.hand.pot, 1000);
+  assert.deepEqual(state.hand.boards.map(b => b.length), [3,3]);
+  for (let i = 0; i < 30; i++) {
+    state = await ok(ids.get(state.hand.actor), 'act', {turn:state.turn, action:'check'});
+  }
+  assert.equal(state.hand.phase, 'complete');
+  assert.deepEqual(state.hand.boards.map(b => b.length), [5,5]);
+  assert.equal(state.players.reduce((sum,p) => sum+p.stack, 0), 20000);
+});
+
+test('late joins wait for the next deal, reconnecting preserves seats and hosts transfer on departure', async t => {
+  const {post, ok, host} = await fixture(t, 'plo');
+  const guest = await ok(1, 'join', {name:'Ben'});
+  const first = await ok(0, 'deal', {turn:guest.turn});
+  const late = await ok(2, 'join', {name:'Cy'});
+  assert.equal(late.hand.seats[late.me], undefined);
+  assert.equal((await ok(2, 'join', {name:'Cy'})).me, late.me);
+  assert.equal((await post(0, 'leave')).ok, false);
+  await ok(0, 'act', {turn:first.turn,action:'fold'});
+  const result = await ok(1,'state');
+  assert.deepEqual(result.hand.seats[host.me].cards, [null,null,null,null]);
+  await ok(0, 'leave');
+  const next = await ok(1, 'deal', {turn:result.turn});
+  assert.equal(next.host, guest.me);
+  assert.equal(next.hand.seats[late.me].cards.length, 4);
+});
+
+for(const size of [3,4])test('Landlord HTTP sessions · '+size+' players, auction, play and next opener',async t=>{
+ const {ok,host,post}=await fixture(t,'land'+size)
+ for(let i=1;i<size;i++)await ok(i,'join',{name:'Seat'+i})
+ assert.equal((await post(size,'join',{name:'Extra'})).ok,false)
+ let r=await ok(0,'deal',{turn:host.turn})
+ const opener=r.hand.actor
+ assert.equal(r.hand.kitty.every(c=>c===null),true)
+ r=await ok(opener,'act',{turn:r.turn,action:'bid',amount:3})
+ assert.equal(r.hand.kitty.length,size===3?3:8)
+ assert.equal(r.hand.seats[opener].cards.length,size===3?20:33)
+ for(let i=0;r.hand.phase!=='complete'&&i<500;i++){
+  const id=r.hand.actor
+  const {legal:l,hand,turn}=await ok(id,'state')
+  assert.ok(hand.seats[(id+1)%size].cards.every(c=>c===null))
+  r=await ok(id,'act',{turn,action:l.hint.length?'play':'pass',amount:l.hint})
+ }
+ assert.equal(r.hand.phase,'complete')
+ assert.equal(r.players.reduce((s,p)=>s+p.stack,0),0)
+ assert.equal((await ok(0,'deal',{turn:r.turn})).hand.actor,size-1)
+})
+test('host recovery, chat, timeout, auto-fold and seat replacement',async t=>{
+ const {ok,host,post}=await fixture(t,'nlh')
+ await ok(1,'join',{name:'Ben'})
+ assert.equal((await post(1,'claim')).ok,false)
+ await ok(1,'chat',{text:'table ready'})
+ assert.equal((await ok(0,'state')).chat[0].text,'table ready')
+ const first=await ok(0,'deal',{turn:host.turn})
+ const now=Date.now
+ t.after(()=>{Date.now=now})
+ Date.now=()=>first.now+91000
+ const end=await ok(1,'state')
+ assert.equal(end.hand.phase,'complete')
+ assert.equal(end.players.find(p=>p.seat===first.hand.actor).away,true)
+ const newHost=await ok(1,'claim')
+ assert.equal(newHost.host,1)
+ await ok(1,'remove',{seat:0})
+ assert.equal((await post(0,'state')).ok,false)
+ const newbie=await ok(2,'join',{name:'Guest'})
+ assert.equal(newbie.hand,null)
+ assert.equal(newbie.me,0)
+})
+
