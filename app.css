@@ -164,3 +164,4 @@ footer{min-height:108px;border-top:1px solid var(--line);padding-bottom:max(14px
  .field.game>.end{right:7px}
 }
 @media(max-width:359px){.field.game #game{font-size:14px}}
+.name .crown{display:inline-block;width:1.25em;height:1.14em;vertical-align:-.14em;margin-right:4px;color:#ffc453}

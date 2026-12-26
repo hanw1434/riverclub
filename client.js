@@ -158,7 +158,9 @@ function middle(){
  const h=r.hand
  if(!h)return crest+`<h2>${games[r.settings.variant]}</h2><div class="hint">${ready()} of ${r.settings.capacity} players ready</div>`+(offline?'':btn('invite',icon('copy')+'Invite players'))
  if(isLand()){
-  return `<div class="pot">${h.phase==='bid'?'High bid '+(h.bid||'—'):'Stake '+h.pot+' pts'} <small>${h.landlord==null?'Reserve':nameOf(h.landlord)+' · Landlord'}</small></div>`+cards(h.kitty,'mini')+(h.previous.length?`<div class="hint">${nameOf(h.leader)} · ${esc(h.label)}</div>`+cards(h.previous,'spread'):!idle()?`<h2>${h.phase==='bid'?'Bidding':'New lead'}</h2>`:'')+(idle()?results(h):'')
+  // The lead survives a trick reset, even though previous becomes empty.
+  const reserve=h.leader==null&&h.phase!=='complete'?cards(h.kitty,'mini'):''
+  return `<div class="pot">${h.phase==='bid'?'High bid '+(h.bid||'—'):'Stake '+h.pot+' pts'} <small>${h.landlord==null?'Reserve':nameOf(h.landlord)+' · Landlord'}</small></div>`+reserve+(h.previous.length?`<div class="hint">${nameOf(h.leader)} · ${esc(h.label)}</div>`+cards(h.previous,'spread'):!idle()?`<h2>${h.phase==='bid'?'Bidding':'New lead'}</h2>`:'')+(idle()?results(h):'')
  }
  return `<div class="pot">Pot ${fmt(h.pot)}<small>${({preflop:'Preflop',flop:'Flop',turn:'Turn',discard:'Face-up discard',river:'River',complete:'Complete'})[h.phase]}</small></div>`+h.boards.map(b=>b.length?cards(b):'').join('')+(idle()?results(h):h.phase==='preflop'?crest:'')
 }
@@ -168,11 +170,14 @@ function seat(p,i,n){
  // Keep corner seats clear of the local hand on tall phones.
  const px=n>=7&&i!==0&&Math.abs(x-50)>12?(x<50?Math.min(9,x):Math.max(91,x)):x
  const py=n===10?[99,85,62,38,15,1,15,38,62,85][i]:y
- const role=isLand()?(p.seat===h?.landlord?'L':p.seat===r.button&&h?.phase==='bid'?'1st':''):[p.seat===r.button?'D':'',p.seat===h?.sb?'SB':p.seat===h?.bb?'BB':p.seat===h?.straddle?'S':''].filter(Boolean).join(' ')
+ const role=isLand()?(p.seat===r.button&&h?.phase==='bid'?'1st':''):[p.seat===r.button?'D':'',p.seat===h?.sb?'SB':p.seat===h?.bb?'BB':p.seat===h?.straddle?'S':''].filter(Boolean).join(' ')
+ const badge=isLand()&&p.seat===h?.landlord
+  ? '<svg class="crown" role="img" aria-label="Landlord" viewBox="0 0 24 22"><title>Landlord</title><path fill="currentColor" d="M2 6l5.6 4L12 3l4.4 7L22 6l-2 10H4zM4 18h16v2H4z"/><g fill="#ffe7a1"><circle cx="2" cy="5.5" r="1.7"/><circle cx="12" cy="2.5" r="1.9"/><circle cx="22" cy="5.5" r="1.7"/></g></svg>'
+  : role?'<span class="tag">'+role+'</span>':''
  let status=st?.last||(st&&!idle()&&!isLand()?(p.stack?'In hand':'All-in'):!st&&p.away?'Sitting out':h&&!st?'Next hand':p.seat===r.host?'Host':p.bot?'Practice':'Ready')
  if(isLand()&&st)status=st.cards.length+' cards'+(st.last?' · '+st.last:'')
  if(!isLand()&&st?.bet&&!st.folded)status=st.last.includes('all-in')?'All-in '+st.bet:st.last.startsWith('Calls')?'Call · '+st.bet:st.last
- return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':''):''}<div class="plaque"><span class="name">${role?'<span class="tag">'+role+'</span>':''}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
+ return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':''):''}<div class="plaque"><span class="name">${badge}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
 }
 function render(){
  const s=r.settings,h=r.hand,p=player(r.me)

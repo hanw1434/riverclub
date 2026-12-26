@@ -22,3 +22,37 @@ test('Landlord renders different high and low J jokers in the rack, reserve and 
 test('both Landlord table sizes include simplified Chinese in the game list',()=>{
  for(const n of [3,4])assert.ok(source.includes('Fight the Landlord (斗地主) · '+n+' players'))
 })
+
+import {startLand,actLand,viewLand} from '../landlord.mjs'
+for(const size of [3,4])test('Reserve clears on the first play and stays cleared at a fresh lead · '+size,()=>{
+ const room={players:Array.from({length:size},(_,seat)=>({seat,name:'Player '+seat,stack:0})),settings:{variant:'land'+size},button:null,number:0}
+ const board=()=>runInNewContext(source.slice(source.indexOf('function middle('),source.indexOf('function seat('))+';middle()',{
+  r:{hand:viewLand(room,0)},isLand:()=>true,idle:()=>false,nameOf:String,esc:String,cards
+ })
+ startLand(room)
+ assert.match(board(),/Face down/)
+ actLand(room,0,'bid',3)
+ assert.equal(room.hand.seats[0].cards.length,size===3?20:33)
+ assert.match(board(),/cards mini/)
+ assert.doesNotMatch(board(),/Face down/)
+ actLand(room,0,'play',[0])
+ assert.doesNotMatch(board(),/cards mini/)
+ assert.match(board(),/cards spread/)
+ for(let i=1;i<size;i++)actLand(room,room.hand.actor,'pass')
+ assert.match(board(),/New lead/)
+ assert.doesNotMatch(board(),/cards mini/)
+})
+
+test('the crown follows the landlord, not the first bidder',()=>{
+ const r={button:0,me:0,hand:{phase:'bid',seats:{},landlord:null,winners:[]}}
+ const seat=runInNewContext(source.slice(source.indexOf('function seat('),source.indexOf('function render('))+';seat',{
+  r,isLand:()=>true,esc:String,fmt:String
+ })
+ const show=n=>seat({seat:n,name:'Player',stack:0},n,4)
+ assert.match(show(0),/>1st</)
+ assert.doesNotMatch(show(0),/class="crown"/)
+ r.hand.landlord=3
+ r.hand.phase='play'
+ assert.match(show(3),/class="crown" role="img" aria-label="Landlord"/)
+ assert.doesNotMatch(show(0),/class="crown"|>1st</)
+})
