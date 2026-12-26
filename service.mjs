@@ -10,7 +10,7 @@ function requireThat(ok, message) { if(!ok) throw Error(message) }
 function settings(input={}) {
   const {variant, sb, bb, stack, ante, capacity, bounty, straddle}=input
   if(variant==='party')return {variant,capacity:10,stack:0}
-  if(variant==='land3'||variant==='land4')return {variant,capacity:Number(variant.at(-1)),stack:0}
+  if(variant==='land3'||variant==='land4')return {variant,capacity:4,stack:0}
   const valid=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi
   requireThat(['nlh','plo','bomb','pine','red','drawmaha','draw27'].includes(variant),'Pick a game')
   requireThat(valid(capacity,2,10),'Choose 2 to 10 seats')
@@ -46,6 +46,14 @@ function archive(r){
   r.hand=null
 }
 const playing=r=>r.hand&&r.hand.phase!=='complete'
+// Keep the current deal's rules fixed. Only players ready for the next
+// deal count toward its deck size, regardless of their point totals.
+function syncLand(r){
+  if(!land(r))return
+  r.settings.capacity=4 // also upgrade existing three-seat rooms
+  const four=playing(r)?r.hand.four:r.players.filter(p=>!p.away).length===4
+  r.settings.variant=four?'land4':'land3'
+}
 const atSeat=(r,s)=>r.players.find(p=>p.seat===s)
 function advance(r, now){
   r.turn++
@@ -181,6 +189,7 @@ export async function handler(request,env){
       r={code,settings:settings(b.settings),players:[],host:0,hostSeen:now,hand:null,button:null,turn:0,number:0,deadline:0,chat:[],history:[]}
       if(party(r)){r.pack=customPack(b.pack);r.settings.custom=!!r.pack}
       p=join(r,token,b.name)
+      syncLand(r)
     }catch(e){return json({error:e.message},400)}
     await DB.prepare('DELETE FROM rooms WHERE updated < ?').bind(now-lifetime).run()
     // A concurrent creator must never replace another room.
@@ -197,6 +206,7 @@ export async function handler(request,env){
     const row=await DB.prepare('SELECT data,rev FROM rooms WHERE code=? AND updated>=?').bind(b.code,now-lifetime).first()
     if(!row)return json({error:'Table not found or expired'},404)
     const r=JSON.parse(row.data)
+    syncLand(r)
     let p=r.players.find(q=>q.token===token)
     let dirty=false,left=false,expired=false,restored=false
     try{
@@ -215,6 +225,7 @@ export async function handler(request,env){
       }
     }catch(e){return json({error:e.message},400)}
     if(dirty){
+      syncLand(r)
       // Empty rooms retain their balances until the same 24-hour expiry.
       const result=await DB.prepare('UPDATE rooms SET data=?,rev=rev+1,updated=? WHERE code=? AND rev=?')
         .bind(JSON.stringify(r),now,b.code,row.rev).run()

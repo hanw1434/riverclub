@@ -56,3 +56,29 @@ test('the crown follows the landlord, not the first bidder',()=>{
  assert.match(show(3),/class="crown" role="img" aria-label="Landlord"/)
  assert.doesNotMatch(show(0),/class="crown"|>1st</)
 })
+
+test('the fourth player sees a waiting message, then gets a playable rack on the next deal',()=>{
+ const nodes={}
+ const $=id=>nodes[id]??={}
+ const r={settings:{variant:'land3',capacity:4},players:[0,1,2].map(seat=>({seat,name:'P'+seat,stack:0})),host:0,me:3,number:0}
+ const room={...r}
+ startLand(room)
+ r.players.push({seat:3,name:'P3',stack:0})
+ r.hand=viewLand(room,3)
+ const renderRoom=runInNewContext(source.slice(source.indexOf('function render('),source.indexOf('function removeButton('))+';render',{
+  $,r,document:{title:'Riverclub'},crest:'',esc:String,games:{},icon:String,btn:String,cards,
+  isLand:()=>true,drawGame:()=>false,isParty:()=>false,offline:false,chatBadge(){},middle:()=>'',seat:()=>'',tick(){},
+  activeModal:'',nameOf:String,player:n=>r.players[n],ready:()=>4,idle:()=>false
+ })
+ renderRoom()
+ assert.match(nodes.controls.innerHTML,/Joining next deal · Two decks/)
+ assert.doesNotMatch(nodes.controls.innerHTML,/cards rack/)
+ for(let i=0;i<3;i++)actLand(room,room.hand.actor,'bid',0)
+ room.settings.variant='land4'
+ startLand(room)
+ actLand(room,3,'bid',3)
+ r.hand=viewLand(room,3)
+ renderRoom()
+ assert.match(nodes.controls.innerHTML,/cards rack/)
+ assert.equal(nodes.controls.innerHTML.match(/data-do="pick:/g).length,33)
+})

@@ -150,7 +150,7 @@ test('late joins wait for the next deal, reconnecting preserves seats and hosts 
 for(const size of [3,4])test('Landlord HTTP sessions · '+size+' players, auction, play and next opener',async t=>{
  const {ok,host,post}=await fixture(t,'land'+size)
  for(let i=1;i<size;i++)await ok(i,'join',{name:'Seat'+i})
- assert.equal((await post(size,'join',{name:'Extra'})).ok,false)
+ if(size===4)assert.equal((await post(size,'join',{name:'Extra'})).ok,false)
  let r=await ok(0,'deal',{turn:host.turn})
  const opener=r.hand.actor
  assert.equal(r.hand.kitty.every(c=>c===null),true)
@@ -449,4 +449,77 @@ test('Double Take restores earned points, then clears absent scores at the next 
  const room={players:[0,1,2].map(seat=>({name:'P'+seat,seat,stack:0})),balances:{absent:{stack:5}},button:null,number:0}
  startParty(room)
  assert.equal(room.balances.absent.stack,0)
+})
+
+test('Landlord switches 3 → 4 → 3 on deal boundaries without changing balances or bidder order',async t=>{
+ const {ok,post,host}=await fixture(t,'land3')
+ const join=id=>ok(id,'join',{name:'P'+id})
+ const scores=r=>r.players.map(p=>p.stack)
+ const checkDeal=(r,n,opener)=>{
+  assert.equal(r.code,host.code)
+  assert.equal(r.settings.variant,'land'+n)
+  assert.equal(r.hand.actor,opener)
+  assert.equal(Object.keys(r.hand.seats).length,n)
+  for(const s of Object.values(r.hand.seats))assert.equal(s.cards.length,n===3?17:25)
+  assert.equal(r.hand.kitty.length,n===3?3:8)
+ }
+ const scoreHand=async r=>{
+  const first=r.hand.actor
+  r=await ok(first,'act',{turn:r.turn,action:'bid',amount:3})
+  // Uncontested singles force a predictable spring for the landlord.
+  for(let i=0;i<150&&r.hand.phase!=='complete';i++){
+   const a=r.hand.actor
+   r=await ok(a,'act',{turn:r.turn,action:a===first?'play':'pass',amount:[0]})
+  }
+  assert.equal(r.hand.phase,'complete')
+  return r
+ }
+ await join(1)
+ assert.equal((await post(0,'deal',{turn:host.turn})).ok,false)
+ await join(2)
+ let r=await ok(0,'deal',{turn:host.turn})
+ checkDeal(r,3,0)
+ const waiting=await join(3)
+ assert.equal(waiting.settings.variant,'land3')
+ assert.equal(waiting.turn,r.turn)
+ assert.equal(waiting.deadline,r.deadline)
+ assert.equal(waiting.legal,null)
+ assert.equal(waiting.hand.seats[3],undefined)
+ assert.ok(Object.values(waiting.hand.seats).every(s=>s.cards.every(c=>c===null)))
+ assert.equal((await post(3,'act',{turn:r.turn,action:'bid',amount:3})).ok,false)
+ assert.equal((await post(4,'join',{name:'Overflow'})).ok,false)
+ r=await scoreHand(r)
+ assert.deepEqual(scores(r),[12,-6,-6,0])
+ assert.equal(r.settings.variant,'land4')
+ r=await ok(0,'deal',{turn:r.turn})
+ checkDeal(r,4,3)
+ assert.deepEqual(scores(r),[12,-6,-6,0])
+ r=await scoreHand(r)
+ assert.deepEqual(scores(r),[6,-12,-12,18])
+ await ok(3,'leave')
+ r=await ok(0,'deal',{turn:r.turn})
+ checkDeal(r,3,2)
+ assert.deepEqual(scores(r),[6,-12,-12])
+ for(let i=0;i<3;i++)r=await ok(r.hand.actor,'act',{turn:r.turn,action:'bid',amount:0})
+ const back=await join(3)
+ assert.equal(back.settings.variant,'land4')
+ assert.deepEqual(scores(back),[6,-12,-12,18])
+ checkDeal(await ok(0,'deal',{turn:back.turn}),4,1)
+})
+
+test('Landlord counts active players in legacy four-player rooms and keeps the current rules on sit-in',async t=>{
+ const {ok,host}=await fixture(t,'land4')
+ for(let i=1;i<=3;i++)await ok(i,'join',{name:'P'+i})
+ assert.equal((await ok(0,'state')).settings.variant,'land4')
+ assert.equal((await ok(1,'away',{value:true})).settings.variant,'land3')
+ const hand=await ok(0,'deal',{turn:host.turn})
+ assert.deepEqual(Object.keys(hand.hand.seats),['0','2','3'])
+ let r=await ok(1,'away',{value:false})
+ assert.equal(r.settings.variant,'land3')
+ for(let i=0;i<3;i++)r=await ok(r.hand.actor,'act',{turn:r.turn,action:'bid',amount:0})
+ assert.equal(r.settings.variant,'land4')
+ const q=r.players[2]
+ const rem=await ok(0,'remove',{seat:q.seat,memberId:q.memberId})
+ assert.equal(rem.settings.variant,'land3')
+ assert.equal((await ok(0,'bot')).settings.variant,'land4')
 })
