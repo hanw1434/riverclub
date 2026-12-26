@@ -202,3 +202,20 @@ footer{min-height:108px;border-top:1px solid var(--line);padding-bottom:max(14px
  .party+footer{min-height:68px}.party+footer button{font-size:14px;padding:9px 11px}
  #rulegame{font-size:14px;padding:0 26px 0 8px}#rulegame+.icon{display:none}
 }
+
+/* Keep five private cards and multi-river boards within the felt. */
+#switchAnte input{width:120px;margin-left:auto}
+.drawtable .mine .hand .card{width:clamp(32px,3.7vw,47px)}
+.drawtable .seat:not(.mine) .hand .card:not(.back){width:clamp(21px,2.15vw,30px)}
+.drawtable .seat:not(.mine) .hand .card:not(.back)+.card{margin-left:-3px}
+.redtable .extended{display:flex;width:100%;flex-wrap:wrap;max-height:26cqh;overflow:auto;padding:3px}
+.redtable .extended .card{width:clamp(26px,min(6cqw,7cqh),50px);font-size:clamp(15px,2.5cqw,24px)}
+.redtable .extended .card:last-child{outline:2px solid var(--gold)}
+@media(max-width:670px) and (orientation:portrait){
+ .drawtable .seat:not(.mine) .hand .card:not(.back){width:18px;font-size:12px}
+ .drawtable .mine .hand{gap:4px}
+ .drawtable .mine .hand .card{width:min(9vw,34px)}
+ .drawtable .mine .hand .card+.card{margin-left:-2px}
+ .redtable .extended .card{width:clamp(22px,6.4vw,35px);font-size:14px}
+ .redtable .pot small{display:block;margin:2px 0}
+}

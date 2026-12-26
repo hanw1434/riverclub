@@ -5,7 +5,8 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
 const crest='<svg aria-hidden="true"><use href="#crest"/></svg>'
 const btn=(a,label,cls='',off=false)=>`<button type="button" data-do="${a}" class="${cls}" ${off?'disabled':''}>${label}</button>`
-const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',party:'Double Take · Party cards'}
+const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',drawmaha:'Drawmaha',draw27:'Drawmaha · 2–7 Low',red:'Red River Hold’em',party:'Double Take · Party cards'}
+const drawGame=v=>v==='drawmaha'||v==='draw27'
 const land=v=>v?.startsWith('land')
 const fmt=n=>n.toLocaleString('en-US')
 const get=k=>{try{return localStorage.getItem('club:'+k)}catch{return null}}
@@ -31,7 +32,11 @@ function showModal(title,content,type){
 $('modal').onclose=()=>{activeModal='';document.body.append($('toast'));$('toast').hidden=true}
 $('modal').onclick=e=>{if(e.target===$('modal')){const a=e.target.getBoundingClientRect();if(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom)e.target.close()}}
 function rules(v=r?.settings.variant||$('game').value){
+ const drawRules='Five private cards, pot-limit betting. After flop betting, starting left of the dealer, everyone still in can stand pat or exchange up to five cards face down, even when all-in. Only counts are public. After all choices, replacements are dealt, then the turn and river with betting on each. Half of each pot goes to Omaha high using exactly two private and three board cards. '
  const descriptions={
+  drawmaha:drawRules+'The other half goes to the best high hand using all five private cards. You can win both halves.',
+  draw27:drawRules+'The other half goes to the lowest five private cards. Aces are high. Pairs, straights and flushes count against you. An unsuited 7–5–4–3–2 is best. There is no qualifying cutoff.',
+  red:'Play no-limit Hold’em through the turn. Bet on every river card. A heart or diamond adds another community card after betting. A club or spade ends the run after its betting round. Use the best five cards from your two cards and the entire board. <a target="_blank" rel="noreferrer" href="https://www.theasianpokertour.com/info/poker-rules/redriverholdem">Asian Poker Tour rules</a>',
   party:'3–10 players. Each round offers two prompts. Everyone except the judge chooses one prompt and one private answer. Submit before the timer runs out. The judge sees the shuffled pairs without names and awards one point to a favorite. The judge rotates each round. First to five wins. Practice players and expired timers make random choices.',
   nlh:'Two private cards. Use any five of your cards and the five on the board. Play preflop, flop, turn and river. A no-limit raise can put your entire stack in play.',
   plo:'Four private cards. Use exactly two from your hand and three from the board. The maximum raise adds the size of the pot after your call.',
@@ -42,16 +47,17 @@ function rules(v=r?.settings.variant||$('game').value){
  }
  const section=(title,body,open=false)=>`<details ${open?'open':''}><summary>${title}</summary><p>${body}</p></details>`
  const common=section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, colorful joker. Both jokers show a J with a jester’s cap. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
- const extras=v==='bomb'?'':v==='plo'?section('Straddle','With 3+ players, opt in via Table to post a live 2 BB straddle after the big blind.'):section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. In Hold’em and Pineapple, win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. Pineapple requires a completed discard. No bounty on split pots.')
+ const extras=v==='bomb'?'':(v==='plo'||drawGame(v))?section('Straddle','With 3+ players, opt in via Table to post a live 2 BB straddle after the big blind.'):section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. Win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. No bounty on split pots.'+(v==='pine'?' A completed discard is required.':''))
+ const drawInfo=drawGame(v)?section('Rotation and the draw','Up to eight players are dealt in. The extra seats before the button rest, rotating each deal. If the deck runs short, earlier discards are shuffled back in for later players. You cannot redraw your own discards. The Omaha half gets any odd chip. A draw timeout stands pat. <a target="_blank" rel="noreferrer" href="https://www.countingouts.com/drawmaha-rules-and-basic-strategy/">Counting Outs guide</a>'):''
  const controls=section('Table controls','Share the table code or invite link. The host can add practice players and starts each round. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'?'':land(v)?' After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
  const picker='<label>Game<span class="field"><select id="rulegame">'+opts(v,true)+'</select>'+icon('book')+icon('down').replace('icon','icon end')+'</span></label>'
- showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(land(v)?common:v==='party'?'':extras)+controls,'rules')
+ showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(land(v)?common:v==='party'?'':extras)+drawInfo+controls,'rules')
  $('rulegame').onchange=e=>{rules(e.target.value);$('rulegame').focus()}
  $('modal').scrollTop=0
 }
 const smallMenu=matchMedia('(max-width: 410px)')
 function populateGames(){
- const selectedGame=$('game').value||'nlh'
+ const selectedGame=$('game').value||'land3'
  const options=opts(selectedGame,true)
  $('game').innerHTML=smallMenu.matches?options.replace(/([34]) players/g,'$1P'):options
 }
@@ -62,9 +68,9 @@ function configure(){
  const v=$('game').value,bomb=v==='bomb'
  $('joining').hidden=!joining;$('creating').hidden=joining
  $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
- $('borow').hidden=!['nlh','pine'].includes(v);$('strow').hidden=bomb
- $('detail').hidden=!(land(v)||v==='pine'||v==='party'||bomb)
- $('detail').textContent=v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?(v==='land3'?'One deck · 17 cards each · 3 in reserve.':'Two decks · 25 cards each · 8 in reserve.')+' Bid 1, 2 or 3 points, or pass. The opening bidder rotates each deal.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
+ $('borow').hidden=!['nlh','pine','red'].includes(v);$('strow').hidden=bomb
+ $('detail').hidden=!(land(v)||v==='pine'||v==='party'||v==='red'||drawGame(v)||bomb)
+ $('detail').textContent=drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?(v==='land3'?'One deck · 17 cards each · 3 in reserve.':'Two decks · 25 cards each · 8 in reserve.')+' Bid 1, 2 or 3 points, or pass. The opening bidder rotates each deal.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
  for(const input of $('creating').querySelectorAll('input'))input.disabled=!!input.closest('[hidden]')
  for(const el of document.querySelectorAll('.tabs button'))el.classList.toggle('on',joining===(el.dataset.do==='join'))
  $('submit').textContent=joining?'Join table':'Create table'
@@ -73,7 +79,7 @@ function configure(){
 $('game').onchange=configure
 function readSettings(){
  const v=$('game').value
- return {variant:v,sb:v==='bomb'?1:+$('sb').value,bb:+$('bb').value,stack:+$('stack').value,ante:+$('ante').value,capacity:+$('cap').value,bounty:$('bounty').checked,straddle:$('straddle').checked}
+ return {variant:v,sb:v==='bomb'?Math.max(1,Math.floor(+$('bb').value/2)):+$('sb').value,bb:+$('bb').value,stack:+$('stack').value,ante:v==='bomb'?+$('ante').value:Math.min(+$('stack').value,5 * +$('bb').value),capacity:+$('cap').value,bounty:$('bounty').checked,straddle:$('straddle').checked}
 }
 async function post(payload){
  const res=offline?await offlineCall(payload):await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)})
@@ -172,7 +178,9 @@ function middle(){
   const reserve=h.leader==null&&h.phase!=='complete'?cards(h.kitty,'mini'):''
   return `<div class="pot">${h.phase==='bid'?'High bid '+(h.bid||'—'):'Stake '+h.pot+' pts'} <small>${h.landlord==null?'Reserve':nameOf(h.landlord)+' · Landlord'}</small></div>`+reserve+(h.previous.length?`<div class="hint">${nameOf(h.leader)} · ${esc(h.label)}</div>`+cards(h.previous,'spread'):!idle()?`<h2>${h.phase==='bid'?'Bidding':'New lead'}</h2>`:'')+(idle()?results(h):'')
  }
- return `<div class="pot">Pot ${fmt(h.pot)}<small>${({preflop:'Preflop',flop:'Flop',turn:'Turn',discard:'Face-up discard',river:'River',complete:'Complete'})[h.phase]}</small></div>`+h.boards.map(b=>b.length?cards(b):'').join('')+(idle()?results(h):h.phase==='preflop'?crest:'')
+ const red=r.settings.variant==='red',board=h.boards[0]
+ const river=red&&h.phase==='river'?'River '+(board.length-4)+('hd'.includes(board.at(-1)?.[1])?' · Another follows':' · Final'):'River'
+ return `<div class="pot">Pot ${fmt(h.pot)}<small>${({preflop:'Preflop',flop:'Flop',turn:'Turn',discard:'Face-up discard',draw:'Draw',river,complete:'Complete'})[h.phase]}</small></div>`+h.boards.map(b=>b.length?cards(b,red&&b.length>5?'extended':''):'').join('')+(idle()?results(h):h.phase==='preflop'?crest:'')
 }
 function seat(p,i,n){
  const angle=i*2*Math.PI/n, x=50-49*Math.sin(angle),y=50+49*Math.cos(angle)
@@ -185,9 +193,10 @@ function seat(p,i,n){
   ? '<svg class="crown" role="img" aria-label="Landlord" viewBox="0 0 24 22"><title>Landlord</title><path fill="currentColor" d="M2 6l5.6 4L12 3l4.4 7L22 6l-2 10H4zM4 18h16v2H4z"/><g fill="#ffe7a1"><circle cx="2" cy="5.5" r="1.7"/><circle cx="12" cy="2.5" r="1.9"/><circle cx="22" cy="5.5" r="1.7"/></g></svg>'
   : role?'<span class="tag">'+role+'</span>':''
  let status=st?.last||(st&&!idle()&&!isLand()?(p.stack?'In hand':'All-in'):!st&&p.away?'Sitting out':h&&!st?'Next hand':p.seat===r.host?'Host':p.bot?'Practice':'Ready')
+ if(h?.resting?.includes(p.seat))status='Resting this deal'
  if(isLand()&&st)status=st.cards.length+' cards'+(st.last?' · '+st.last:'')
  if(!isLand()&&st?.bet&&!st.folded)status=st.last.includes('all-in')?'All-in '+st.bet:st.last.startsWith('Calls')?'Call · '+st.bet:st.last
- return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':''):''}<div class="plaque"><span class="name">${badge}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
+ return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':mine&&r.legal?.draw?'swap':''):''}<div class="plaque"><span class="name">${badge}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
 }
 function renderParty(){
  const h=r.hand,l=r.legal,me=player(r.me),stage=$('stage')
@@ -239,7 +248,7 @@ function render(){
  $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push')+`<button id="chatbtn" aria-label="Chat" data-do="chat">${icon('chat')}</button>`)+btn('menu',icon('menu')+'Table')
  if(isParty())return renderParty()
  const ps=r.players.slice().sort((a,b)=>(a.seat-r.me+10)%10-(b.seat-r.me+10)%10)
- $('stage').className=(isLand()?'land ':'')+(ps.length>6?'crowded ':'')+(s.variant==='bomb'?'double':'')
+ $('stage').className=(isLand()?'land ':'')+(ps.length>6?'crowded ':'')+(s.variant==='bomb'?'double':drawGame(s.variant)?'drawtable':s.variant==='red'?'redtable':'')
  $('stage').innerHTML=`<div class="felt"><div class="center">${middle()}</div>${ps.map((q,i)=>seat(q,i,ps.length)).join('')}</div>`
  const l=r.legal
  let html=''
@@ -248,6 +257,7 @@ function render(){
   if(p.away)html+=btn('away','Sit in')
   if(!isLand()&&!p.stack)html+=btn('rebuy','Rebuy '+s.stack)
   if(isHost()){
+   if(!isLand())html+=btn('switch','Change game')
    if(need>0)html+=`<span>Waiting for ${need} more</span>`
    if(ps.length<s.capacity)html+=btn('bot',icon('plus')+'Add practice player')
    html+=btn('deal',r.number?'Deal next hand':'Deal cards','gold',need>0)
@@ -255,9 +265,10 @@ function render(){
  }else{
   if(isLand())html+=cards(h.seats[r.me].cards,'rack',h.phase==='play'?'pick':'')
   html+='<span class="clock" id="clock"></span>'
-  if(!l)html+=`<span>${nameOf(h.actor)} ${h.phase==='bid'?'is bidding':h.phase==='discard'?'is discarding':'to act'}</span>`
+  if(!l)html+=`<span>${nameOf(h.actor)} ${h.phase==='bid'?'is bidding':h.phase==='discard'?'is discarding':h.phase==='draw'?'is drawing':'to act'}</span>`
   else if(l.bids)html+=l.bids.map(n=>btn('bid:'+n,n?n+' pt':'Pass',n?'gold':'')).join('')
   else if(isLand())html+=btn('hint','Hint')+btn('pass','Pass','',!l.pass)+btn('play','Play cards','gold',!selected.length)
+  else if(l.draw)html+='<span>Tap cards to replace</span>'+btn('draw',selected.length?'Draw '+selected.length:'Stand pat','gold')
   else if(l.discard)html+='Choose a card to discard face up'
   else{
    html+=btn('fold','Fold','danger')+btn(l.check?'check':'call',l.check?'Check':'Call '+fmt(l.call))
@@ -334,13 +345,33 @@ document.addEventListener('click',async e=>{
    messages()
    $('say').onsubmit=event=>{event.preventDefault();if(busy)return;send('chat',{text:$('msg').value});$('msg').value=''}
    return $('msg').focus()
-  case 'switch':
-   showModal('Change game',`<label>Next deal<span class="field"><select id="nextgame">${opts(r.settings.variant,false)}</select>${icon('cards')}${icon('down').replace('icon','icon end')}</span></label><p class="hint">Keep stacks and stakes. Bomb pots use a ${r.settings.ante} ante. Options incompatible with the new game turn off.</p><div class="dialogBtns">${btn('savegame','Apply','gold')}</div>`,'switch')
+  case 'switch':{
+   const s=r.settings
+   showModal('Change game',`<label>Next deal<span class="field"><select id="nextgame">${opts(s.variant,false)}</select>${icon('cards')}${icon('down').replace('icon','icon end')}</span></label>
+   <p class="hint">Everyone keeps their seat and chip stack. The invite code stays the same.</p>
+   <p id="rotation" class="hint">Eight hands per deal maximum. Extra seats take turns resting.</p>
+   <label id="switchAnte" class="line">Bomb pot ante<input id="nextante" type="number" min="1" max="${s.stack}" value="${Math.min(s.ante,s.stack)}"></label>
+   <label id="switchStraddle" class="line">Allow straddle<input class="switch" type="checkbox" id="nextstraddle" ${(s.allowStraddle??s.straddle)?'checked':''}></label>
+   <label id="switchBounty" class="line">7–2 bounty · 3 BB<input class="switch" type="checkbox" id="nextbounty" ${(s.allowBounty??s.bounty)?'checked':''}></label>
+   <div class="dialogBtns">${btn('savegame','Apply','gold')}${btn('close','Cancel')}</div>`,'switch')
+   const update=()=>{
+    const v=$('nextgame').value
+    $('rotation').hidden=!drawGame(v)
+    $('switchAnte').hidden=v!=='bomb'
+    $('switchStraddle').hidden=v==='bomb'
+    $('switchBounty').hidden=!['nlh','pine','red'].includes(v)
+   }
+   $('nextgame').onchange=update
+   update()
    return
+  }
   case 'savegame':{
    const variant=$('nextgame').value
+   const ante=variant==='bomb'?+$('nextante').value:Math.min(r.settings.ante,r.settings.stack)
+   if(!Number.isSafeInteger(ante)||ante<1||ante>r.settings.stack)return toast('Set an ante within the starting stack')
+   const settings={variant,ante,bounty:$('nextbounty').checked,straddle:$('nextstraddle').checked}
    $('modal').close()
-   return send('game',{settings:{variant,ante:Math.min(r.settings.ante,r.settings.stack)}})
+   return send('game',{settings})
   }
   case 'invite':
    try{await navigator.clipboard.writeText(link());toast('Invite link copied · '+r.code)}
@@ -357,6 +388,13 @@ document.addEventListener('click',async e=>{
   case 'hint':
    if(!l?.hint?.length)return toast('No higher play. Pass this turn.')
    selected=[...l.hint];render();return
+  case 'draw':return send('act',{action:'draw',amount:selected})
+  case 'swap':
+   selected=selected.includes(n)?selected.filter(i=>i!==n):[...selected,n]
+   hit.classList.toggle('selected',selected.includes(n))
+   hit.setAttribute('aria-pressed',String(selected.includes(n)))
+   document.querySelector('[data-do="draw"]').textContent=selected.length?'Draw '+selected.length:'Stand pat'
+   return
   case 'pick':
    selected=selected.includes(n)?selected.filter(i=>i!==n):[...selected,n]
    hit.classList.toggle('selected',selected.includes(n));hit.setAttribute('aria-pressed',String(selected.includes(n)))

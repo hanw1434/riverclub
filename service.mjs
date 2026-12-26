@@ -12,13 +12,14 @@ function settings(input={}) {
   if(variant==='party')return {variant,capacity:10,stack:0}
   if(variant==='land3'||variant==='land4')return {variant,capacity:Number(variant.at(-1)),stack:0}
   const valid=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi
-  requireThat(['nlh','plo','bomb','pine'].includes(variant),'Pick a game')
+  requireThat(['nlh','plo','bomb','pine','red','drawmaha','draw27'].includes(variant),'Pick a game')
   requireThat(valid(capacity,2,10),'Choose 2 to 10 seats')
   requireThat(valid(bb,1,1000000)&&valid(sb,1,bb),'Set positive blinds, small blind ≤ big blind')
   requireThat(valid(stack,bb*2,100000000),'Starting stack must be 2 BB to 100 million chips')
   requireThat(variant!=='bomb'||valid(ante,1,stack),'Set an ante within the starting stack')
-  return {variant,sb,bb,stack,capacity,ante:variant==='bomb'?ante:bb*5,
-    bounty:['pine','nlh'].includes(variant)&&bounty===true,straddle:variant!=='bomb'&&straddle===true}
+  return {variant,sb,bb,stack,capacity,ante:valid(ante,1,stack)?ante:Math.min(stack,bb*5),
+    allowBounty:bounty===true,allowStraddle:straddle===true,
+    bounty:['pine','nlh','red'].includes(variant)&&bounty===true,straddle:variant!=='bomb'&&straddle===true}
 }
 function join(r,token,name,bot=false){
   name=typeof name==='string'?name.trim().replace(/\s+/g,' '):''
@@ -56,6 +57,14 @@ function expire(r,now){
     return true
   }
   if(!p.bot){r.hand.log.push(p.name+' timed out');p.away=true}
+  if(l.draw){
+    // On timeout stand pat. Practice seats keep pairs and draw one singleton.
+    const cards=r.hand.seats[s].cards
+    const i=cards.findIndex(c=>cards.filter(x=>x[0]===c[0]).length===1)
+    act(r,s,'draw',p.bot&&i>=0?[i]:[])
+    advance(r,now)
+    return true
+  }
   const action=l.discard?'discard':l.check?'check':p.bot&&l.call<=r.settings.bb*6?'call':'fold'
   act(r,s,action,0)
   advance(r,now)
@@ -106,9 +115,13 @@ function change(r,p,b,now){
       r.host=p.seat;r.hostSeen=now;break
     case 'game':
       hostOnly();between()
-      {const next=settings({...r.settings,...b.settings,capacity:r.settings.capacity,stack:r.settings.stack})
+      {const old=r.settings
+       const next=settings({...old,variant:b.settings?.variant,
+         ante:b.settings?.ante??Math.min(old.ante,old.stack),
+         bounty:b.settings?.bounty??old.allowBounty??old.bounty,
+         straddle:b.settings?.straddle??old.allowStraddle??old.straddle})
        requireThat(!party(r)&&next.variant!=='party'&&!land(r)&&!land({settings:next}),'Start a new table to change game families')
-       archive(r);r.settings=next}
+       archive(r);r.settings=next;r.turn++}
       break
     case 'chat': {
       const msg=typeof b.text==='string'?b.text.trim():''

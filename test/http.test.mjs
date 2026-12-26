@@ -280,3 +280,31 @@ test('Double Take custom packs, ten players, first to five, and rematch',()=>{
  startParty(r)
  assert.equal(players[9].stack,0)
 })
+
+test('one lobby cycles through every poker game with identical seats, balances and code on each switch',async t=>{
+ const {host,ok,post}=await fixture(t,'nlh')
+ let state=await ok(1,'join',{name:'Ben'})
+ const games=['pine','plo','bomb','drawmaha','draw27','red','nlh']
+ for(const variant of games){
+  const settings={variant,bounty:true,straddle:true,ante:50}
+  const before=state.players
+  assert.equal((await post(1,'game',{settings})).ok,false)
+  state=await ok(0,'game',{settings})
+  assert.equal(state.settings.variant,variant)
+  assert.equal(state.code,host.code)
+  assert.deepEqual(state.players,before)
+  assert.equal(state.settings.bounty,['pine','red','nlh'].includes(variant))
+  assert.equal(state.settings.straddle,variant!=='bomb')
+  assert.equal((await ok(1,'state')).settings.variant,variant)
+  state=await ok(0,'deal',{turn:state.turn})
+  assert.equal((await post(0,'game',{settings:{variant:'nlh'}})).ok,false)
+  while(state.hand.phase!=='complete'){
+    const id=state.hand.actor
+    const {legal:l,turn}=await ok(id,'state')
+    const action=l.draw?'draw':l.discard?'discard':l.call?'call':'check'
+    state=await ok(id,'act',{turn,action,amount:l.draw?[0,4]:0})
+  }
+  assert.equal(state.players.reduce((s,p)=>s+p.stack,0),4000)
+ }
+ assert.equal(state.history.length,6)
+})

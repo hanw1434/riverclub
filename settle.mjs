@@ -5,7 +5,7 @@ const names = ['High card', 'One pair', 'Two pair', 'Three of a kind', 'Straight
   'Flush', 'Full house', 'Four of a kind', 'Straight flush']
 const unit = 15 ** 5
 
-function five(cards) {
+function five(cards, low = false) {
   const counts = Array(15).fill(0)
   let flush = true
   for (const card of cards) {
@@ -26,7 +26,7 @@ function five(cards) {
   let high = 0
   if (single.length === 5) {
     if (single[0] - single[4] === 4) high = single[0]
-    else if (single[0] === 14 && single[1] === 5) high = 5
+    else if (!low && single[0] === 14 && single[1] === 5) high = 5
   }
   if (high) return (flush ? 8 : 4) * unit + high * 15 ** 4
   let category = 0
@@ -51,8 +51,9 @@ function combinations(cards, count, from = 0, combo = [], out = []) {
 }
 
 export function evaluate(cards, board, variant) {
-  const omaha = variant === 'plo' || variant === 'bomb'
-  if (board.length !== 5 || cards.length !== (omaha ? 4 : 2))
+  const draw = variant === 'drawmaha' || variant === 'draw27'
+  const omaha = variant === 'plo' || variant === 'bomb' || draw
+  if ((variant === 'red' ? board.length < 5 : board.length !== 5) || cards.length !== (draw ? 5 : omaha ? 4 : 2))
     throw new Error('Incomplete showdown')
   let score = -1
   if (omaha) {
@@ -61,7 +62,18 @@ export function evaluate(cards, board, variant) {
       for (const triple of triples) score = Math.max(score, five([...pair, ...triple]))
     }
   } else {
-    for (const hand of combinations([...cards, ...board], 5)) score = Math.max(score, five(hand))
+    // Stream candidate hands, even for a long Red River board.
+    const pool = [...cards, ...board]
+    const hand = []
+    function visit(from) {
+      if (hand.length === 5) { score = Math.max(score, five(hand)); return }
+      for (let i=from; i<=pool.length-5+hand.length; i++) {
+        hand.push(pool[i])
+        visit(i+1)
+        hand.pop()
+      }
+    }
+    visit(0)
   }
   const category = Math.floor(score / unit)
   const top = Math.floor(score / 15 ** 4) % 15
@@ -95,7 +107,7 @@ function potsFor(dealt, live, hand) {
 
 function bounty(room, dealt, winner) {
   const { hand, settings } = room
-  if (!settings.bounty || !['nlh', 'pine'].includes(settings.variant)) return
+  if (!settings.bounty || !['nlh', 'pine', 'red'].includes(settings.variant)) return
   const cards = hand.seats[winner.seat].cards
   if (cards.length !== 2 || cards[0][1] === cards[1][1] ||
     cards.map(c => c[0]).sort().join('') !== '27') return
@@ -122,9 +134,22 @@ export function settle(room) {
   const live = dealt.filter(p => !p.folded)
   const showdown = live.length > 1
   const pots = potsFor(dealt, live, hand)
-  const boards = showdown ? hand.boards : [[]]
+  const draw = showdown && ['drawmaha','draw27'].includes(settings.variant)
+  const low = settings.variant === 'draw27'
+  const labels = draw ? ['Omaha', low ? '2–7 draw' : 'Draw'] :
+    showdown && hand.boards.length === 2 ? ['Board 1','Board 2'] : ['']
   if (showdown) {
-    for (const p of live) p.ranks = boards.map(board => evaluate(p.cards, board, settings.variant))
+    for (const p of live) {
+      p.ranks = hand.boards.map(board => evaluate(p.cards, board, settings.variant))
+      if (draw) {
+        const score = five(p.cards, low)
+        const category = Math.floor(score / unit)
+        const description = low && !category
+          ? p.cards.map(c => c[0]).sort((a,b) => ranks.indexOf(b)-ranks.indexOf(a)).join('–')
+          : names[category]
+        p.ranks.push({score:low ? -score : score, description})
+      }
+    }
   }
 
   const awards = new Map()
@@ -132,13 +157,13 @@ export function settle(room) {
   for (const [index, { amount, eligible }] of pots.entries()) {
     if (!amount) continue
     const label = index ? 'Side pot ' + index : 'Main pot'
-    for (const [i] of boards.entries()) {
-      const share = Math.floor(amount / boards.length) + Number(i < amount % boards.length)
+    for (const [i,part] of labels.entries()) {
+      const share = Math.floor(amount / labels.length) + Number(i < amount % labels.length)
       if (!share) continue
       const best = showdown ? Math.max(...eligible.map(p => p.ranks[i].score)) : 0
       const winners = eligible.filter(p => !showdown || p.ranks[i].score === best)
       if (winners.length > 1) split = true
-      const prefix = boards.length === 2 ? 'Board ' + (i + 1) + ' · ' : ''
+      const prefix = part ? part + ' · ' : ''
       for (const [position, p] of winners.entries()) {
         const won = Math.floor(share / winners.length) + Number(position < share % winners.length)
         if (!won) continue

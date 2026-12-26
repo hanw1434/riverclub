@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { start, act, legal, view } from '../engine.mjs';
 
-const variants = ['nlh', 'plo', 'bomb', 'pine'];
-const holeCount = { nlh: 2, plo: 4, bomb: 4, pine: 3 };
+const variants = ['nlh', 'plo', 'bomb', 'pine', 'red', 'drawmaha', 'draw27'];
+const holeCount = { nlh: 2, plo: 4, bomb: 4, pine: 3, red: 2, drawmaha: 5, draw27: 5 };
 const totalStacks = room => room.players.reduce((sum, p) => sum + p.stack, 0);
 const participants = room => Object.keys(room.hand.seats).map(Number);
 
@@ -24,7 +24,8 @@ function move(room, seat, action, amount) {
 function passive(room) {
   const seat = room.hand.actor;
   const choices = legal(room, seat);
-  if (choices.discard) move(room, seat, 'discard', 0);
+  if (choices.draw) move(room, seat, 'draw', []);
+  else if (choices.discard) move(room, seat, 'discard', 0);
   else move(room, seat, choices.call ? 'call' : 'check');
 }
 
@@ -49,7 +50,7 @@ function assertInventory(room, initial) {
     assert.equal(Object.values(h.seats).reduce((sum, p) => sum + p.total, 0), h.pot);
     const acting = h.seats[h.actor];
     assert.ok(acting && !acting.folded);
-    if (h.phase !== 'discard') assert.ok(room.players.find(p => p.seat === h.actor).stack > 0);
+    if (h.phase !== 'discard' && h.phase !== 'draw') assert.ok(room.players.find(p => p.seat === h.actor).stack > 0);
   }
 }
 
@@ -294,7 +295,12 @@ for (const variant of variants) test(variant + ' deals and masks cards across al
     reach(room, 'complete');
     assertCards(room);
     assert.equal(room.hand.boards.length, variant === 'bomb' ? 2 : 1);
-    for (const b of room.hand.boards) assert.equal(b.length, 5);
+    for (const b of room.hand.boards) {
+      if (variant==='red') {
+        assert.ok(b.length>=5 && b.slice(4,-1).every(c=>'hd'.includes(c[1])));
+        assert.match(b.at(-1),/[cs]$/);
+      } else assert.equal(b.length,5);
+    }
     assertInventory(room, n*200);
   }
 });
@@ -318,7 +324,8 @@ test('varied stack depths, legal moves and table sizes conserve chips and reach 
       assertInventory(room, initial);
       const seat = room.hand.actor;
       const l = legal(room, seat);
-      if (l.discard) move(room, seat, 'discard', random(3));
+      if (l.draw) move(room, seat, 'draw', [0,1,2,3,4].slice(0,random(6)));
+      else if (l.discard) move(room, seat, 'discard', random(3));
       else if (l.max && random(4) === 0) {
         assert.ok(l.min > 0 && l.min <= l.max);
         move(room, seat, 'raise', random(2) ? l.min : l.max);
@@ -329,3 +336,89 @@ test('varied stack depths, legal moves and table sizes conserve chips and reach 
     assertInventory(room, initial);
   }
 });
+
+test('Drawmaha limits bets, waits on all live draws and keeps discard identities private',()=>{
+ const r=table('drawmaha',3)
+ start(r)
+ assert.equal(legal(r,0).max,7)
+ assert.throws(()=>act(r,0,'raise',8))
+ reach(r,'draw')
+ const original=r.hand.seats[1].cards.slice()
+ assert.equal(r.hand.boards[0].length,3)
+ for(const invalid of [[0,0],[-1],[5],['1'],[0,1,2,3,4,5],null])assert.throws(()=>act(r,1,'draw',invalid))
+ assert.throws(()=>act(r,1,'check'))
+ move(r,1,'draw',[1,3])
+ assert.deepEqual(view(r,1).seats[1].cards,original)
+ const masked=view(r,2)
+ assert.ok(!('exchange' in masked.seats[1]))
+ assert.ok(masked.seats[1].cards.every(c=>c===null))
+ assert.equal(masked.seats[1].last,'Draws 2')
+ move(r,2,'draw',[])
+ move(r,0,'draw',[4])
+ assert.equal(r.hand.phase,'turn')
+ assert.equal(r.hand.actor,1)
+ assert.deepEqual(r.hand.seats[1].cards.map((c,i)=>c===original[i]),[true,false,true,false,true])
+ assert.equal(r.hand.boards[0].length,4)
+ reach(r,'complete')
+ assertInventory(r,600)
+})
+
+test('ten seats rotate evenly, even if all eight hands draw five every deal',()=>{
+ const r=table('drawmaha',10)
+ const rested=Array(10).fill(0)
+ for(let deal=0;deal<10;deal++){
+  start(r)
+  assert.equal(r.hand.ring.length,8)
+  for(const s of r.hand.resting)rested[s]++
+  reach(r,'draw')
+  const original=structuredClone(r.hand.seats)
+  while(r.hand.phase==='draw')act(r,r.hand.actor,'draw',[0,1,2,3,4])
+  for(const s of r.hand.ring)assert.ok(r.hand.seats[s].cards.every(c=>!original[s].cards.includes(c)))
+  reach(r,'complete')
+  assertCards(r)
+  assertInventory(r,2000)
+ }
+ assert.deepEqual(rested,Array(10).fill(2))
+})
+
+test('heads-up all-ins draw before a Drawmaha runout',()=>{
+ const r=table('draw27',2,{stacks:[4,4]})
+ start(r)
+ move(r,0,'raise',4)
+ move(r,1,'call')
+ assert.equal(r.hand.phase,'draw')
+ move(r,1,'draw',[2])
+ move(r,0,'draw',[])
+ assert.equal(r.hand.phase,'complete')
+ assertInventory(r,8)
+})
+
+test('Red River keeps every red card and resets betting through the first black river',()=>{
+ const r=table('red',2)
+ start(r)
+ reach(r,'turn')
+ r.hand.deck=['Ks','4h','Qd']
+ for(const card of ['Qd','4h','Ks']){
+  move(r,1,'check')
+  move(r,0,'check')
+  assert.equal(r.hand.phase,'river')
+  assert.equal(r.hand.boards[0].at(-1),card)
+  assert.equal(legal(r,1).min,2)
+ }
+ move(r,1,'raise',10)
+ move(r,0,'call')
+ assert.equal(r.hand.phase,'complete')
+ assert.deepEqual(r.hand.boards[0].slice(4),['Qd','4h','Ks'])
+ assertInventory(r,400)
+})
+
+test('Red River automatically runs through red cards for all-ins',()=>{
+ const r=table('red',2)
+ start(r)
+ r.hand.deck=['Kc','4d','5d','Ah','9s','8s','7s']
+ move(r,0,'raise',200)
+ move(r,1,'call')
+ assert.deepEqual(r.hand.boards[0].slice(4),['5d','4d','Kc'])
+ assert.equal(r.hand.phase,'complete')
+ assertInventory(r,400)
+})

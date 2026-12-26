@@ -2,7 +2,10 @@
 import { settle } from './settle.mjs'
 
 function shuffledDeck() {
-  const deck = [...'23456789TJQKA'].flatMap(r => [...'cdhs'].map(s => r + s))
+  return shuffle( [...'23456789TJQKA'].flatMap(r => [...'cdhs'].map(s => r + s)))
+}
+
+function shuffle(deck) {
   const bytes = new Uint32Array(64)
   let left = 0
   for (let i = deck.length; i > 1; i--) {
@@ -28,7 +31,8 @@ function next(ring, after) {
 const player = (room, seat) => room.players.find(p => p.seat === seat)
 const live = h => h.ring.filter(s => !h.seats[s].folded)
 const canBet = room => live(room.hand).filter(s => player(room, s).stack > 0)
-const omaha = variant => variant === 'plo' || variant === 'bomb'
+const drawmaha = v => v === 'drawmaha' || v === 'draw27'
+const omaha = variant => variant === 'plo' || variant === 'bomb' || drawmaha(variant)
 
 function pay(room, seat, amount) {
   const h = room.hand, p = player(room, seat), state = h.seats[seat]
@@ -49,11 +53,11 @@ function post(room, seat, amount, label) {
 export function start(room) {
   if (room.hand && room.hand.phase !== 'complete') throw new Error('A hand is in progress')
   const ready = room.players.filter(p => !p.away && p.stack > 0)
-  const ring = ready.map(p => p.seat).sort((a, b) => a - b)
+  let ring = ready.map(p => p.seat).sort((a, b) => a - b)
   if (ring.length < 2 || ring.length > 10) throw new Error('Deal with 2–10 active players')
   const {variant, sb, bb, ante, straddle} = room.settings
   const bomb = variant === 'bomb'
-  if (!['nlh', 'plo', 'pine', 'bomb'].includes(variant)) throw new Error('Unknown variant')
+  if (!['nlh', 'plo', 'pine', 'bomb', 'drawmaha', 'draw27', 'red'].includes(variant)) throw new Error('Unknown variant')
   if (!Number.isSafeInteger(bb) || bb < 1 || (bomb
       ? !Number.isSafeInteger(ante) || ante < 1
       : !Number.isSafeInteger(sb) || sb < 1 || sb > bb)) {
@@ -61,6 +65,15 @@ export function start(room) {
   }
   room.number = (room.number ?? 0) + 1
   room.button = room.button == null ? ring[0] : next(ring, room.button)
+  // Eight active hands leave seven fresh cards after reserving a full board.
+  // Rotate the skipped seats just before the button, keeping both blinds in.
+  const resting = []
+  if (drawmaha(variant) && ring.length > 8) {
+    const index = ring.indexOf(room.button)
+    const order = [...ring.slice(index), ...ring.slice(0, index)]
+    resting.push(...order.slice(8))
+    ring = order.slice(0, 8).sort((a,b) => a-b)
+  }
   const small = ring.length === 2 ? room.button : next(ring, room.button)
   const big = next(ring, small)
   const utg = next(ring, big)
@@ -73,7 +86,11 @@ export function start(room) {
   for (const s of ring) {
     h.seats[s] = {cards: [], bet: 0, total: 0, folded: false, discard: null, last: '', actedAt: null}
   }
-  const count = omaha(variant) ? 4 : variant === 'pine' ? 3 : 2
+  if (resting.length) {
+    h.resting = resting
+    h.log.push('Drawmaha rotation · sitting out this deal: ' + resting.map(s => player(room,s).name).join(', '))
+  }
+  const count = drawmaha(variant) ? 5 : omaha(variant) ? 4 : variant === 'pine' ? 3 : 2
   let s = room.button
   for (let i = 0; i < count * ring.length; i++) {
     s = next(ring, s)
@@ -118,6 +135,28 @@ function street(room, phase) {
   }
 }
 
+function replaceCards(h, button) {
+  // Reserve two fresh community cards. Only past players' discards may be
+  // recycled, so nobody can receive their own discards on the same draw.
+  const board = h.deck.splice(-2)
+  const muck = []
+  const order = live(h)
+  let seat = next(order, button)
+  for (let i=0; i<order.length; i++) {
+    const state = h.seats[seat]
+    const removed = []
+    for (const index of state.exchange) {
+      if (!h.deck.length) h.deck = shuffle(muck.splice(0))
+      removed.push(state.cards[index])
+      state.cards[index] = h.deck.pop()
+    }
+    muck.push(...removed)
+    delete state.exchange
+    seat = next(order, seat)
+  }
+  h.deck.push(...board)
+}
+
 function finish(room) {
   const h = room.hand
   h.actor = null
@@ -134,6 +173,16 @@ function proceed(room, after) {
   while (true) {
     const remaining = live(h)
     if (remaining.length < 2) return finish(room)
+    if (h.phase === 'draw') {
+      const pending = remaining.filter(s => !h.seats[s].exchange)
+      if (pending.length) {
+        h.actor = next(pending, after)
+        return
+      }
+      replaceCards(h, room.button)
+      street(room, 'turn')
+      after = room.button
+    }
     if (h.phase === 'discard') {
       const waiting = remaining.filter(s => h.seats[s].discard == null)
       if (waiting.length) {
@@ -156,7 +205,16 @@ function proceed(room, after) {
       h.actor = next(waiting, after)
       return
     }
-    if (h.phase === 'river') return finish(room)
+    if (h.phase === 'river') {
+      const last = h.boards[0].at(-1)
+      if (room.settings.variant !== 'red' || !'hd'.includes(last[1])) return finish(room)
+    }
+    if (h.phase === 'flop' && drawmaha(room.settings.variant)) {
+      h.phase = 'draw'
+      h.log.push('Draw · stand pat or exchange up to five cards')
+      after = room.button
+      continue
+    }
     street(room, h.phase === 'preflop' ? 'flop' : h.phase === 'flop' ? 'turn' : 'river')
     after = h.phase === 'discard' && remaining.includes(h.sb)
       ? h.ring[(h.ring.indexOf(h.sb) + h.ring.length - 1) % h.ring.length]
@@ -167,6 +225,7 @@ function proceed(room, after) {
 export function legal(room, seat) {
   const h = room.hand
   if (!h || seat == null || h.actor !== seat || h.phase === 'complete') return null
+  if (h.phase === 'draw') return {draw:true}
   if (h.phase === 'discard') return {fold:false, check:false, call:0, min:0, max:0, discard:true}
   const state = h.seats[seat], stack = player(room, seat).stack
   const due = h.target - state.bet
@@ -192,7 +251,13 @@ export function act(room, seat, action, amount) {
   if (!options) throw new Error('It is not your turn')
   const h = room.hand, state = h.seats[seat], p = player(room, seat)
   let message
-  if (options.discard) {
+  if (options.draw) {
+    if (action !== 'draw' || !Array.isArray(amount) || amount.length > 5 ||
+        new Set(amount).size !== amount.length || amount.some(i => !Number.isInteger(i) || i < 0 || i >= 5))
+      throw new Error('Select up to five different cards')
+    state.exchange = amount.slice()
+    message = amount.length ? 'Draws ' + amount.length : 'Stands pat'
+  } else if (options.discard) {
     if (action !== 'discard' || !Number.isInteger(amount) || amount < 0 || amount >= state.cards.length)
       throw new Error('Choose a card to discard')
     state.discard = state.cards.splice(amount, 1)[0]
@@ -214,7 +279,7 @@ export function act(room, seat, action, amount) {
   } else {
     throw new Error('Invalid action or bet size')
   }
-  if (!options.discard) {
+  if (!options.discard && !options.draw) {
     state.actedAt = h.target
     if (p.stack === 0) message += ' (all-in)'
   }
@@ -236,5 +301,5 @@ export function view(room, mySeat) {
     const reveal = mySeat === seat || (showdown && !folded) || bounty?.seat === seat
     seats[seat] = {cards: cards.map(c => reveal ? c : null), bet, total, folded, discard, last}
   }
-  return {phase, actor, sb, bb, straddle, target, pot, boards, seats, log, winners, bounty}
+  return {phase, actor, sb, bb, straddle, target, pot, boards, seats, log, winners, bounty, resting:h.resting}
 }

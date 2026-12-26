@@ -112,3 +112,27 @@ test('no 7-2 payout on tied board or a shared win across main and side pots', ()
   assert.equal(hand.bounty, undefined)
   assert.deepEqual(hand.stacks, [12, 62, 50])
 })
+
+test('Drawmaha uses exactly two private cards for Omaha and all five for draw',()=>{
+ const r=play([[0,'AsKs3c4d6h',50],[1,'2h2d2c8c8d',50]],['QsJsTs7h9d'],'drawmaha')
+ assert.deepEqual(r.stacks,[50,50])
+ assert.match(r.log.join(' '),/Omaha · Royal flush/)
+ assert.match(r.log.join(' '),/Draw · Full house/)
+ const scoop=play([[0,'AsKs3c4d6h',100],[1,'2h2d2c8c8d',100]],['QsJsTs7h9d'],'draw27')
+ assert.deepEqual(scoop.stacks,[200,0])
+})
+test('2–7 counts straights, flushes and high aces against low hands',()=>{
+ const r=play([[0,'7c5s4d3c2s',11],[1,'6d5d4s3d2c',11],[2,'7h5h4h3h2h',11],[3,'Ad5c4c3s2d',11]],['KhKsJc9s8s'],'draw27')
+ assert.match(r.log.join(' '),/Player0 wins 22 · 2–7 draw · 7–5–4–3–2/)
+ const a=play([[0,'Ad5c4c3s2d',10],[1,'6d5d4s3d2c',10]],['KhKsJc9s8s'],'draw27')
+ assert.match(a.log.join(' '),/Player0 wins 10 · 2–7 draw · A–5–4–3–2/)
+})
+test('Drawmaha splits every side pot separately and gives the odd chip to Omaha',()=>{
+ const r=play([[0,'AsKs3c4d6h',5],[1,'2h2d2c8c8d',10],[2,'JhJdJc9c9h',10]],['QsJsTs7h9d'],'drawmaha')
+ assert.deepEqual(r.stacks,[8,0,17])
+})
+test('Red River best five can include an extra river or play the extended board',()=>{
+ assert.equal(rank('AhKh','3s2dThJcJhQhAs','red').description,'Royal flush')
+ const r=play([[0,'4h3s',10],[1,'4s5d',10]],['TsJsQsKs2d3hAs'],'red')
+ assert.deepEqual(r.stacks,[10,10])
+})
