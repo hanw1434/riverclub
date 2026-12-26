@@ -49,7 +49,7 @@ function rules(v=r?.settings.variant||$('game').value){
  const common=section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, colorful joker. Both jokers show a J with a jester’s cap. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
  const extras=v==='bomb'?'':(v==='plo'||drawGame(v))?section('Straddle','With 3+ players, opt in via Table to post a live 2 BB straddle after the big blind.'):section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. Win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. No bounty on split pots.'+(v==='pine'?' A completed discard is required.':''))
  const drawInfo=drawGame(v)?section('Rotation and the draw','Up to eight players are dealt in. The extra seats before the button rest, rotating each deal. If the deck runs short, earlier discards are shuffled back in for later players. You cannot redraw your own discards. The Omaha half gets any odd chip. A draw timeout stands pat. <a target="_blank" rel="noreferrer" href="https://www.countingouts.com/drawmaha-rules-and-basic-strategy/">Counting Outs guide</a>'):''
- const controls=section('Table controls','Share the table code or invite link. The host can add practice players and starts each round. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'?'':land(v)?' After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
+ const controls=section('Table controls','Share the table code or invite link. The host can remove players between deals. Rejoin the same room in this browser to recover your score or chips. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'?'':land(v)?' After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
  const picker='<label>Game<span class="field"><select id="rulegame">'+opts(v,true)+'</select>'+icon('book')+icon('down').replace('icon','icon end')+'</span></label>'
  showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(land(v)?common:v==='party'?'':extras)+drawInfo+controls,'rules')
  $('rulegame').onchange=e=>{rules(e.target.value);$('rulegame').focus()}
@@ -90,7 +90,11 @@ async function post(payload){
 }
 function receive(next){
  const old=r
- if(next.left){if(offline)location.reload();else location.replace(location.pathname);return}
+ if(next.left){
+  if(offline)location.reload()
+  else location.replace(link()+'&left=1')
+  return
+ }
  if(!old||old.number!==next.number||(old.hand?.actor===old.me&&old.turn!==next.turn))selected=[]
  r=next;offset=r.now-Date.now()
  $('lobby').hidden=true;$('room').hidden=false
@@ -113,6 +117,8 @@ $('entry').onsubmit=async e=>{
   save('name',name);save(res.code,token)
   if(!offline)history.replaceState(null,'','?table='+res.code)
   receive(res)
+  if(res.restored)toast('Welcome back · '+fmt(player(r.me).stack)+(isLand()||isParty()?' points':' chips')+' restored')
+  if(!offline&&get(res.code)!==token)toast('Browser storage is unavailable. This seat cannot be restored after leaving.')
  }catch(err){toast(err.message)}finally{busy=false;$('submit').disabled=false}
 }
 async function send(op,data={}){
@@ -121,6 +127,7 @@ async function send(op,data={}){
  try{
   const res=await post({op,token,code:r.code,turn:r.turn,...data})
   receive(res)
+  if(op==='remove')toast('Player removed · Seat available')
   if(activeModal==='menu'&&!res.left)menu()
  }catch(err){toast(err.message)}finally{busy=false}
 }
@@ -131,7 +138,10 @@ async function poll(){
   const res=await post({op:'state',token,code:r.code})
   if(id===stamp)receive(res)
  }catch(err){
-  if(err.status===403||err.status===404){location.replace(location.pathname);return}
+  if(err.status===403||err.status===404){
+   location.replace(location.pathname+(err.status===403?'?unseated=1':''))
+   return
+  }
   toast('Connection lost. Reconnecting…')
  }finally{polling=false}
 }
@@ -224,6 +234,7 @@ function renderParty(){
  if(idle()){
   if(me.away)actions+=btn('away','Sit in')
   if(isHost()){
+   actions+=removeButton()
    if(ready()<3)actions+='<span>Need '+(3-ready())+' more</span>'
    if(r.players.length<10)actions+=btn('bot',icon('plus')+'Add practice player')
    actions+=btn('deal',!h?'Start round':r.players.some(p=>p.stack>=5)?'New game':'Next round','gold',ready()<3)
@@ -237,6 +248,7 @@ function renderParty(){
  $('controls').innerHTML=actions.replace('data-do="submitPair"','id="confirmParty" data-do="submitPair"').replace('data-do="givePoint"','id="confirmParty" data-do="givePoint"')
  tick()
  if(activeModal==='menu')menu()
+ if(activeModal==='roster')rosterMenu()
 }
 
 function render(){
@@ -255,6 +267,7 @@ function render(){
   if(!isLand()&&!p.stack)html+=btn('rebuy','Rebuy '+s.stack)
   if(isHost()){
    if(!isLand())html+=btn('switch','Change game')
+   html+=removeButton()
    if(need>0)html+=`<span>Waiting for ${need} more</span>`
    if(ps.length<s.capacity)html+=btn('bot',icon('plus')+'Add practice player')
    html+=btn('deal',r.number?'Deal next hand':'Deal cards','gold',need>0)
@@ -275,9 +288,20 @@ function render(){
  $('controls').innerHTML=html
  tick()
  if(activeModal==='menu')menu()
+ if(activeModal==='roster')rosterMenu()
 }
 
 
+function removeButton(){
+ return isHost()&&idle()&&r.players.length>1?btn('roster','Remove player','danger'):''
+}
+function rosterMenu(){
+ if(!removeButton())return $('modal').close()
+ const rows=r.players.filter(p=>p.seat!==r.me).map(p=>
+  `<div class="playerrow"><span>${esc(p.name)}${p.bot?' · Practice':''}</span>${fmt(p.stack)} ${btn('kick:'+p.seat,'Remove','danger')}</div>`
+ ).join('')
+ showModal('Remove player',rows+'<p class="hint">Removing a player frees their seat. They can rejoin with their saved balance.</p>','roster')
+}
 function menu(){
  const s=r.settings,me=player(r.me)
  showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isParty()?(s.custom?'Custom deck':'House deck')+' · First to five':isLand()?'Points · First bidder rotates':(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
@@ -393,7 +417,7 @@ document.addEventListener('change',e=>{
 })
 document.addEventListener('click',async e=>{
  const hit=e.target.closest('[data-do]');if(!hit)return
- const [a,id]=hit.dataset.do.split(':'), n=+id
+ const [a,id,memberId]=hit.dataset.do.split(':'), n=+id
  if(a==='clearpack'){$('pack').value='';$('custom').open=false;return}
  if(a==='close')return $('modal').close()
  if(a==='rules')return rules()
@@ -462,11 +486,21 @@ document.addEventListener('click',async e=>{
    try{await navigator.clipboard.writeText(link());toast('Invite link copied · '+r.code)}
    catch{showModal('Invite players',`<label>Share this link<input readonly id="invite" value="${esc(link())}"></label><p class="hint">Table code · ${r.code}</p>`,'invite');$('invite').select()}
    return
-  case 'leave':case 'kick':
-   showModal(a==='leave'?'Leave table?':'Remove player?',`<p>${a==='leave'?'Your':nameOf(n)+'’s'} seat and balance will be cleared.</p><div class="dialogBtns">${btn('close','Cancel')}${btn(a==='leave'?'exit':'remove:'+n,'Confirm','danger')}</div>`,'confirm')
+  case 'roster':return rosterMenu()
+  case 'leave':{
+   const note=offline?'Leaving ends this practice session.':`Your seat will open. Rejoin table <b>${r.code}</b> in this browser to restore your ${isLand()||isParty()?'score':'chip stack'}. Rooms expire after 24 hours of inactivity.`
+   showModal('Leave table?',`<p>${note}</p><div class="dialogBtns">${btn('close','Cancel')}${btn('exit','Leave table','danger')}</div>`,'confirm')
    return
+  }
+  case 'kick':{
+   const target=player(n)
+   if(!target||target.seat===r.me||!isHost()||!idle())return
+   const note=target.bot?'This frees the practice seat.':'They can rejoin from the same browser with their saved balance.'
+   showModal('Remove player?',`<p>Remove <b>${esc(target.name)}</b> from this room?</p><p class="hint">${note}</p><div class="dialogBtns">${btn('close','Cancel')}${btn('remove:'+n+':'+(target.memberId??0),'Confirm removal','danger')}</div>`,'confirm')
+   return
+  }
   case 'exit':return send('leave')
-  case 'remove':$('modal').close();return send('remove',{seat:n})
+  case 'remove':$('modal').close();return send('remove',{seat:n,memberId:+memberId})
   case 'buy':return send('rebuy',{seat:n})
   case 'away':return send('away',{value:!me.away})
   case 'claim':case 'bot':case 'deal':case 'rebuy':return send(a)
@@ -493,7 +527,8 @@ document.addEventListener('click',async e=>{
  }
 })
 async function boot(){
- const code=new URLSearchParams(location.search).get('table')
+ const params=new URLSearchParams(location.search)
+ const code=params.get('table')
  joining=!!code
  if(joining)$('code').value=code
  configure()
@@ -504,9 +539,18 @@ async function boot(){
   document.querySelector('[data-do=join]').hidden=true
   document.querySelector('[data-do=new]').textContent='Practice table'
  }
+ if(params.has('unseated')){
+  history.replaceState(null,'',location.pathname)
+  toast('Your seat was removed. Your balance is saved for this room.')
+ }
+ if(params.has('left')&&code){
+  history.replaceState(null,'','?table='+encodeURIComponent(code))
+  toast('Seat released · Rejoin here to resume')
+  return
+ }
  if(code&&get(code)&&!offline){
   token=get(code)
-  try{receive(await post({op:'state',code,token}))}catch(e){toast(e.message)}
+  try{receive(await post({op:'state',code,token}))}catch(e){if(e.status!==403)toast(e.message)}
  }
 }
 boot()

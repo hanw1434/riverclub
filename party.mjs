@@ -203,7 +203,8 @@ export function customPack(input){
 export function startParty(r){
  const active=r.players.filter(p=>!p.away).sort((a,b)=>a.seat-b.seat)
  if(active.length<3)throw Error('Double Take needs at least 3 players')
- if(r.players.some(p=>p.stack>=5))for(const p of r.players)p.stack=0
+ const scores=[...r.players,...Object.values(r.balances??{})]
+ if(scores.some(p=>p.stack>=5))for(const p of scores)p.stack=0
  const judge=r.button=(active.find(p=>p.seat>(r.button??-1))||active[0]).seat
  const deck=r.pack||{prompts,answers}
  if(!r.bag||r.bag.length<2)r.bag=shuffle(deck.prompts.map((_,i)=>i))

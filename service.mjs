@@ -28,7 +28,14 @@ function join(r,token,name,bot=false){
   requireThat(r.players.length<r.settings.capacity,'This table is full')
   let seat=0
   while(r.players.some(p=>p.seat===seat)) seat++
-  const p={name,seat,token,stack:r.settings.stack,straddle:false,away:false,bot,buyins:1}
+  // Only the original per-room browser credential can reclaim a parked score.
+  const saved=bot?null:r.balances?.[token]
+  requireThat(r.host!==null||saved,'A returning player must reopen this table first')
+  r.joinSequence=(r.joinSequence??0)+1
+  const p={name,seat,token,memberId:r.joinSequence,stack:saved?.stack??r.settings.stack,
+    straddle:false,away:false,bot,buyins:saved?.buyins??1}
+  if(saved)delete r.balances[token]
+  if(r.host===null)r.host=seat
   r.players.push(p)
   return p
 }
@@ -104,10 +111,21 @@ function change(r,p,b,now){
       between()
       if(b.op==='remove')hostOnly()
       const seat=b.op==='leave'?p.seat:b.seat
-      requireThat(atSeat(r,seat),'Seat is empty')
+      const target=atSeat(r,seat)
+      requireThat(target,'Seat is empty')
+      if(b.op==='remove'){
+        requireThat(target!==p,'Use Leave table to leave your own seat')
+        requireThat(b.memberId===(target.memberId??0),'This seat changed. Choose the player again.')
+      }
+      if(!target.bot){
+        r.balances??={}
+        r.balances[target.token]={stack:target.stack,buyins:target.buyins}
+      }
       archive(r);r.players=r.players.filter(q=>q.seat!==seat)
-      if(seat===r.host)r.host=r.players.find(q=>!q.bot)?.seat??null
-      r.hostSeen=now
+      if(seat===r.host){
+        r.host=r.players.find(q=>!q.bot)?.seat??null
+        r.hostSeen=now
+      }
       break
     }
     case 'claim':
@@ -180,9 +198,15 @@ export async function handler(request,env){
     if(!row)return json({error:'Table not found or expired'},404)
     const r=JSON.parse(row.data)
     let p=r.players.find(q=>q.token===token)
-    let dirty=false,left=false,expired=false
+    let dirty=false,left=false,expired=false,restored=false
     try{
-      if(!p&&op==='join'){p=join(r,token,b.name);dirty=true}
+      if(!p&&op==='join'){
+        restored=!!r.balances?.[token]
+        const reopening=r.host===null
+        p=join(r,token,b.name)
+        if(reopening)r.hostSeen=now
+        dirty=true
+      }
       if(!p)return json({error:'Join the table first'},403)
       if(p.seat===r.host&&now-r.hostSeen>=20000){r.hostSeen=now;dirty=true}
       expired=expire(r,now);if(expired)dirty=true
@@ -191,14 +215,13 @@ export async function handler(request,env){
       }
     }catch(e){return json({error:e.message},400)}
     if(dirty){
-      const result=await (r.host===null?
-        DB.prepare('DELETE FROM rooms WHERE code=? AND rev=?').bind(b.code,row.rev):
-        DB.prepare('UPDATE rooms SET data=?,rev=rev+1,updated=? WHERE code=? AND rev=?')
-          .bind(JSON.stringify(r),now,b.code,row.rev)).run()
+      // Empty rooms retain their balances until the same 24-hour expiry.
+      const result=await DB.prepare('UPDATE rooms SET data=?,rev=rev+1,updated=? WHERE code=? AND rev=?')
+        .bind(JSON.stringify(r),now,b.code,row.rev).run()
       if(!result.meta.changes)continue
     }
     if(expired&&op==='act')return json({error:'Turn timed out'},409)
-    return json(left?{left:true}:snapshot(r,p,now))
+    return json(left?{left:true}:{...snapshot(r,p,now),restored})
   }
   return json({error:'Busy table. Try again.'},409)
 }
