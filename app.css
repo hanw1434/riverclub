@@ -165,3 +165,40 @@ footer{min-height:108px;border-top:1px solid var(--line);padding-bottom:max(14px
 }
 @media(max-width:359px){.field.game #game{font-size:14px}}
 .name .crown{display:inline-block;width:1.25em;height:1.14em;vertical-align:-.14em;margin-right:4px;color:#ffc453}
+
+#custom{font-size:14px;color:var(--gold)}
+#custom input{padding:9px 6px;font-size:14px;margin:10px 0}
+#rulegame{padding-left:38px}
+#stage.party{display:block;overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,#0a222356,transparent 55%,#051a1c66)}
+.partyWrap{width:min(100%,1020px);padding:24px clamp(14px,3vw,34px) 40px;margin:auto;text-align:center}
+.partyWrap h2{font:normal clamp(28px,4vw,46px)/1.16 Georgia,serif;overflow-wrap:anywhere;margin:25px 0 6px}
+.partyHint{color:#d6e5da;font-size:15px;margin:0 0 24px;overflow-wrap:anywhere}
+.partyStart{display:grid;place-items:center;gap:24px;padding:18px 0}
+.partyStart svg{color:var(--gold);width:86px;height:86px}
+.scores{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.scores span{background:#092323d9;border:1px solid #ffffff38;padding:6px 12px;border-radius:22px;font-size:14px;max-width:100%;overflow-wrap:anywhere}
+.scores .judge{border-color:var(--gold);color:var(--gold)}
+.scores b{padding-left:8px;color:var(--gold)}
+.duo,.replies,.gallery{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.replies{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:22px}
+.gallery{grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr))}
+.party .question,.party .reply,.party .duet{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;gap:12px;white-space:normal;overflow-wrap:anywhere;min-width:0;border:1px solid #a6dac658;box-shadow:0 6px 16px #00110e33;border-radius:15px;background:#102f30f5;padding:20px;font:normal 22px/1.28 Georgia,serif;color:#fff5da}
+.party small,.party em{font:700 12px/1.4 system-ui;letter-spacing:.09em;text-transform:uppercase;color:var(--gold)}
+.party em{text-transform:none;letter-spacing:0;font-size:15px}
+.party .reply,.party strong{font:600 17px/1.35 system-ui;color:#132e2c;background:#fff8e9;min-height:108px}
+.party .duet{font-size:20px}
+.party strong{padding:14px;border-radius:9px;margin-top:auto;min-height:74px}
+.party button:hover:enabled{background:#214c48;border-color:var(--gold)}
+.party button.reply:hover:enabled{background:#ffedc9}
+.party button[aria-pressed=true],.party .chosen{outline:3px solid var(--gold);outline-offset:2px;background:#20504c}
+.party button.reply[aria-pressed=true]{background:#ffda94}
+.party+footer{min-height:78px}
+@media(max-width:670px){
+ .partyWrap{padding-top:14px}.scores span{padding:4px 9px;font-size:12px}
+ .partyWrap h2{margin-top:17px}.partyHint{font-size:14px;margin-bottom:16px}
+ .duo,.replies,.gallery{gap:10px}.replies{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+ .party .question,.party .duet,.party .reply{font-size:17px;gap:7px;padding:12px}
+ .party .reply,.party strong{min-height:68px;font-size:15px}
+ .party+footer{min-height:68px}.party+footer button{font-size:14px;padding:9px 11px}
+ #rulegame{font-size:14px;padding:0 26px 0 8px}#rulegame+.icon{display:none}
+}

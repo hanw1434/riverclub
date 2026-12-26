@@ -21,7 +21,7 @@ export async function serve(req,res){
   let size=0
   for await(const chunk of req){
    size+=chunk.length
-   if(size>16384){res.writeHead(413).end();return}
+   if(size>540672){res.writeHead(413).end();return}
    chunks.push(chunk)
   }
   const request=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:chunks.length?Buffer.concat(chunks):undefined})

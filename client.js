@@ -5,14 +5,14 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
 const crest='<svg aria-hidden="true"><use href="#crest"/></svg>'
 const btn=(a,label,cls='',off=false)=>`<button type="button" data-do="${a}" class="${cls}" ${off?'disabled':''}>${label}</button>`
-const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple'}
+const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',party:'Double Take · Party cards'}
 const land=v=>v?.startsWith('land')
 const fmt=n=>n.toLocaleString('en-US')
 const get=k=>{try{return localStorage.getItem('club:'+k)}catch{return null}}
 const save=(k,v)=>{try{localStorage.setItem('club:'+k,v)}catch{}}
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(18)),v=>v.toString(16).padStart(2,'0')).join('')
 const offline=typeof offlineCall==='function'
-const opts=(game,all)=>Object.entries(games).filter(([v])=>all||!land(v)).map(([v,n])=>`<option value="${v}" ${game===v?'selected':''}>${n}</option>`).join('')
+const opts=(game,all)=>Object.entries(games).filter(([v])=>all||(!land(v)&&v!=='party')).map(([v,n])=>`<option value="${v}" ${game===v?'selected':''}>${n}</option>`).join('')
 const codeFrom=t=>{try{t=new URL(t).searchParams.get('table')||t}catch{}return t.trim().toUpperCase().replace(/[-\s]/g,'')}
 const link=()=>location.origin+location.pathname+'?table='+r.code
 let joining=false,r=null,token='',polling=false,busy=false,activeModal='',selected=[],stamp=0,offset=0,toastTimer,seenChat=''
@@ -30,9 +30,9 @@ function showModal(title,content,type){
 }
 $('modal').onclose=()=>{activeModal='';document.body.append($('toast'));$('toast').hidden=true}
 $('modal').onclick=e=>{if(e.target===$('modal')){const a=e.target.getBoundingClientRect();if(e.clientX<a.left||e.clientX>a.right||e.clientY<a.top||e.clientY>a.bottom)e.target.close()}}
-function rules(){
- const v=r?.settings.variant||$('game').value
+function rules(v=r?.settings.variant||$('game').value){
  const descriptions={
+  party:'3–10 players. Each round offers two prompts. Everyone except the judge chooses one prompt and one private answer. Submit before the timer runs out. The judge sees the shuffled pairs without names and awards one point to a favorite. The judge rotates each round. First to five wins. Practice players and expired timers make random choices.',
   nlh:'Two private cards. Use any five of your cards and the five on the board. Play preflop, flop, turn and river. A no-limit raise can put your entire stack in play.',
   plo:'Four private cards. Use exactly two from your hand and three from the board. The maximum raise adds the size of the pot after your call.',
   bomb:'Everyone posts the ante. Four cards each, two flops, no preflop betting. One pot-limit betting round per street for both boards. Use exactly two private cards per board. Each pot splits between boards. The top board gets an odd chip.',
@@ -42,9 +42,12 @@ function rules(){
  }
  const section=(title,body,open=false)=>`<details ${open?'open':''}><summary>${title}</summary><p>${body}</p></details>`
  const common=section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, colorful joker. Both jokers show a J with a jester’s cap. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
- const extras=section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. In Hold’em and Pineapple, win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. Pineapple requires a completed discard. No bounty on split pots.')
- const general=section('Table controls','Play chips and points only. Share a table code or invite link. The host deals each hand, can add practice players, and can switch poker games between hands. The 60-second timer checks or folds in poker, discards the first card if needed, or passes or leads in Landlord. A poker timeout sits you out next hand. Rejoin from Table. After 90 seconds without the host another player can claim the role.')
- showModal('How to play',section(games[v],descriptions[v],true)+(land(v)?common:extras)+general+Object.keys(games).filter(g=>g!==v).map(g=>section(games[g],descriptions[g])).join('')+(land(v)?extras:common),'rules')
+ const extras=v==='bomb'?'':v==='plo'?section('Straddle','With 3+ players, opt in via Table to post a live 2 BB straddle after the big blind.'):section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. In Hold’em and Pineapple, win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. Pineapple requires a completed discard. No bounty on split pots.')
+ const controls=section('Table controls','Share the table code or invite link. The host can add practice players and starts each round. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'?'':land(v)?' After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
+ const picker='<label>Game<span class="field"><select id="rulegame">'+opts(v,true)+'</select>'+icon('book')+icon('down').replace('icon','icon end')+'</span></label>'
+ showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(land(v)?common:v==='party'?'':extras)+controls,'rules')
+ $('rulegame').onchange=e=>{rules(e.target.value);$('rulegame').focus()}
+ $('modal').scrollTop=0
 }
 const smallMenu=matchMedia('(max-width: 410px)')
 function populateGames(){
@@ -58,10 +61,10 @@ $('nickname').value=get('name')||''
 function configure(){
  const v=$('game').value,bomb=v==='bomb'
  $('joining').hidden=!joining;$('creating').hidden=joining
- $('poker').hidden=land(v);$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
+ $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
  $('borow').hidden=!['nlh','pine'].includes(v);$('strow').hidden=bomb
- $('detail').hidden=!(land(v)||v==='pine'||bomb)
- $('detail').textContent=land(v)?(v==='land3'?'One deck · 17 cards each · 3 in reserve.':'Two decks · 25 cards each · 8 in reserve.')+' Bid 1, 2 or 3 points, or pass. The opening bidder rotates each deal.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
+ $('detail').hidden=!(land(v)||v==='pine'||v==='party'||bomb)
+ $('detail').textContent=v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?(v==='land3'?'One deck · 17 cards each · 3 in reserve.':'Two decks · 25 cards each · 8 in reserve.')+' Bid 1, 2 or 3 points, or pass. The opening bidder rotates each deal.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
  for(const input of $('creating').querySelectorAll('input'))input.disabled=!!input.closest('[hidden]')
  for(const el of document.querySelectorAll('.tabs button'))el.classList.toggle('on',joining===(el.dataset.do==='join'))
  $('submit').textContent=joining?'Join table':'Create table'
@@ -85,7 +88,7 @@ function receive(next){
  if(!old||old.number!==next.number||(old.hand?.actor===old.me&&old.turn!==next.turn))selected=[]
  r=next;offset=r.now-Date.now()
  $('lobby').hidden=true;$('room').hidden=false
- if(!old||old.turn!==r.turn||old.host!==r.host||old.claimable!==r.claimable||JSON.stringify([old.players,old.settings,old.hand?.phase])!==JSON.stringify([r.players,r.settings,r.hand?.phase]))render()
+ if(!old||old.turn!==r.turn||old.host!==r.host||old.claimable!==r.claimable||JSON.stringify([old.players,old.settings,old.hand?.phase,old.hand?.submitted])!==JSON.stringify([r.players,r.settings,r.hand?.phase,r.hand?.submitted]))render()
  if(r.chat.length&&seenChat!==JSON.stringify(r.chat)){
   seenChat=JSON.stringify(r.chat)
   if(activeModal==='chat')messages()
@@ -98,7 +101,13 @@ $('entry').onsubmit=async e=>{
  token=(joining&&get(code))||uid()
  busy=true;$('submit').disabled=true
  try{
-  const res=await post({op:joining?'join':'create',name,settings:readSettings(),code,token})
+  let pack
+  const file=$('pack').files[0]
+  if(!joining&&$('game').value==='party'&&file){
+   if(file.size>131072)throw Error('Choose a JSON deck up to 128 KB')
+   try{pack=JSON.parse(await file.text());if(!pack)throw Error()}catch{throw Error('Choose a valid JSON deck')}
+  }
+  const res=await post({pack,op:joining?'join':'create',name,settings:readSettings(),code,token})
   save('name',name);save(res.code,token)
   if(!offline)history.replaceState(null,'','?table='+res.code)
   receive(res)
@@ -133,7 +142,8 @@ const nameOf=s=>esc(player(s)?.name)
 const isHost=()=>r.host===r.me
 const isLand=()=>land(r.settings.variant)
 const idle=()=>!r.hand||r.hand.phase==='complete'
-const ready=()=>r.players.filter(p=>!p.away&&(isLand()||p.stack>0)).length
+const isParty=()=>r.settings.variant==='party'
+const ready=()=>r.players.filter(p=>!p.away&&(isParty()||isLand()||p.stack>0)).length
 const jokerCap=`<svg aria-hidden="true" class="cap" viewBox="0 0 32 26">
  <path fill="var(--left,currentColor)" d="M9 20Q9 10 3 10Q9 4 16 14L16 20Z"/>
  <path fill="var(--right,currentColor)" d="M23 20Q23 10 29 10Q23 4 16 14L16 20Z"/>
@@ -179,9 +189,55 @@ function seat(p,i,n){
  if(!isLand()&&st?.bet&&!st.folded)status=st.last.includes('all-in')?'All-in '+st.bet:st.last.startsWith('Calls')?'Call · '+st.bet:st.last
  return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':''):''}<div class="plaque"><span class="name">${badge}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
 }
+function renderParty(){
+ const h=r.hand,l=r.legal,me=player(r.me),stage=$('stage')
+ const roster=r.players.map(p=>`<span class="${p.seat===h?.actor?'judge':''}">${p.seat===h?.actor?'Judge · ':''}${esc(p.name)}${p===me?' (you)':''}${p.away?' · Away':''} <b>${p.stack}</b></span>`).join('')
+ let title='',body='',actions='',hint=''
+ const choice=(action,i,content,cls,slot=0)=>`<button class="${cls}" data-do="${action}:${i}" aria-pressed="${selected[slot]===i}">${content}</button>`
+ const label=i=>'<small>Prompt '+(i?'B':'A')+'</small>'
+ const pair=e=>label(e.prompt)+'<span>'+esc(h.pair[e.prompt])+'</span><strong>'+esc(e.answer)+'</strong>'
+ if(!h){
+  title='Double Take'
+  hint='Two prompts. One answer. First to five wins.'
+  body='<div class="partyStart">'+crest+'<p>'+ready()+' of 10 seats ready · '+(r.settings.custom?'Custom':'House')+' deck</p>'+(offline?'':btn('invite',icon('copy')+'Invite players'))+'</div>'
+ }else if(h.phase==='pick'){
+  title=l?'Pick a prompt and an answer':h.mine?'Answer locked in':r.me===h.actor?'You’re the judge':'Joining next round'
+  hint=h.submitted+' of '+h.total+' answers in · '+nameOf(h.actor)+' judges'
+  body=h.mine?'<div class="duet chosen">'+pair(h.mine)+'</div>':'<div class="duo">'+h.pair.map((t,i)=>l?choice('prompt',i,label(i)+esc(t),'question'):'<div class="question">'+label(i)+esc(t)+'</div>').join('')+'</div>'
+  if(l){
+   body+='<div class="replies">'+h.cards.map((t,i)=>choice('answer',i,esc(t),'reply',1)).join('')+'</div>'
+   actions=btn('submitPair','Submit pair','gold',selected[0]==null||selected[1]==null)
+  }else actions='Waiting for answers'
+ }else{
+  const win=h.entries[h.winner],champ=win&&player(win.seat).stack>=5
+  title=win?nameOf(win.seat)+(champ?' wins the game!':' wins the round!'):l?'Choose your favorite':nameOf(h.actor)+' is judging'
+  hint=win?'One point awarded · First to five':h.entries.length+' anonymous entries'
+  body='<div class="gallery">'+h.entries.map((e,i)=>l?choice('favorite',i,pair(e),'duet'):`<div class="duet ${i===h.winner?'chosen':''}">${pair(e)}${win?'<em>'+(i===h.winner?'★ ':'')+nameOf(e.seat)+'</em>':''}</div>`).join('')+'</div>'
+  if(l)actions=btn('givePoint','Award point','gold',selected[0]==null)
+  else if(!win)actions='Waiting for the judge'
+ }
+ if(idle()){
+  if(me.away)actions+=btn('away','Sit in')
+  if(isHost()){
+   if(ready()<3)actions+='<span>Need '+(3-ready())+' more</span>'
+   if(r.players.length<10)actions+=btn('bot',icon('plus')+'Add practice player')
+   actions+=btn('deal',!h?'Start round':r.players.some(p=>p.stack>=5)?'New game':'Next round','gold',ready()<3)
+  }else actions+=r.claimable?btn('claim','Take over as host'):'Waiting for '+nameOf(r.host)
+ }else actions='<span class="clock" id="clock"></span>'+actions
+ const reset=stage.dataset.phase!==h?.phase
+ stage.dataset.phase=h?.phase||''
+ stage.className='party'
+ stage.innerHTML=`<section class="partyWrap"><div class="scores">${roster}</div><h2>${title}</h2><p class="partyHint">${hint}</p>${body}</section>`
+ if(reset)stage.scrollTop=0
+ $('controls').innerHTML=actions.replace('data-do="submitPair"','id="confirmParty" data-do="submitPair"').replace('data-do="givePoint"','id="confirmParty" data-do="givePoint"')
+ tick()
+ if(activeModal==='menu')menu()
+}
+
 function render(){
  const s=r.settings,h=r.hand,p=player(r.me)
- $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push')+`<button id="chatbtn" aria-label="Chat" data-do="chat">${icon('chat')}</button>`)+btn('menu',icon('menu')+'Table')
+ $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push')+`<button id="chatbtn" aria-label="Chat" data-do="chat">${icon('chat')}</button>`)+btn('menu',icon('menu')+'Table')
+ if(isParty())return renderParty()
  const ps=r.players.slice().sort((a,b)=>(a.seat-r.me+10)%10-(b.seat-r.me+10)%10)
  $('stage').className=(isLand()?'land ':'')+(ps.length>6?'crowded ':'')+(s.variant==='bomb'?'double':'')
  $('stage').innerHTML=`<div class="felt"><div class="center">${middle()}</div>${ps.map((q,i)=>seat(q,i,ps.length)).join('')}</div>`
@@ -216,10 +272,10 @@ function render(){
 
 function menu(){
  const s=r.settings,me=player(r.me)
- showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isLand()?'Points · First bidder rotates':(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
- r.players.map(p=>`<div class="playerrow"><span>${esc(p.name)}${p.seat===r.host?' · Host':''}${p.away?' · Away':''}</span>${fmt(p.stack)} ${isHost()&&idle()&&!isLand()&&!p.stack?btn('buy:'+p.seat,'Rebuy'):''}${isHost()&&p.seat!==r.me&&idle()?btn('kick:'+p.seat,'Remove','danger'):''}</div>`).join('')+
+ showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isParty()?(s.custom?'Custom deck':'House deck')+' · First to five':isLand()?'Points · First bidder rotates':(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
+ r.players.map(p=>`<div class="playerrow"><span>${esc(p.name)}${p.seat===r.host?' · Host':''}${p.away?' · Away':''}</span>${fmt(p.stack)} ${isHost()&&idle()&&!isLand()&&!isParty()&&!p.stack?btn('buy:'+p.seat,'Rebuy'):''}${isHost()&&p.seat!==r.me&&idle()?btn('kick:'+p.seat,'Remove','danger'):''}</div>`).join('')+
  (s.straddle?`<label class="line">Post when UTG · ${s.bb*2}<input id="mystraddle" class="switch" type="checkbox" ${me.straddle?'checked':''}></label>`:'')+
- `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
+ `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()&&!isParty()?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
  (!idle()?'<p class="hint">Leave or change games between hands.</p>':''),'menu')
 }
 function messages(){
@@ -246,6 +302,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',async e=>{
  const hit=e.target.closest('[data-do]');if(!hit)return
  const [a,id]=hit.dataset.do.split(':'), n=+id
+ if(a==='clearpack'){$('pack').value='';$('custom').open=false;return}
  if(a==='close')return $('modal').close()
  if(a==='rules')return rules()
  if(a==='new'||a==='join'){
@@ -257,6 +314,15 @@ document.addEventListener('click',async e=>{
  if(!r)return
  const me=player(r.me),h=r.hand,l=r.legal
  switch(a){
+  case 'prompt':case 'answer':case 'favorite':{
+   const slot=a==='answer'?1:0
+   selected[slot]=n
+   for(const item of $('stage').querySelectorAll('[data-do^="'+a+':"]'))item.setAttribute('aria-pressed',item===hit?'true':'false')
+   $('confirmParty').disabled=selected[0]==null||(l?.pick&&selected[1]==null)
+   return
+  }
+  case 'submitPair':return send('act',{action:'submit',amount:selected})
+  case 'givePoint':return send('act',{action:'award',amount:selected[0]})
   case 'menu':return menu()
   case 'history':{
    const hands=[...(h?[{number:r.number,log:h.log}]:[]),...r.history]

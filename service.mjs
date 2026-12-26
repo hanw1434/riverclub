@@ -1,13 +1,15 @@
+import {startParty,actParty,viewParty,legalParty,autoParty,customPack} from './party.mjs'
+const party=r=>r.settings.variant==='party'
 import {startLand,actLand,legalLand,viewLand} from "./landlord.mjs"
 import {start,act,legal,view} from './engine.mjs'
 
 const land=r=>['land3','land4'].includes(r.settings.variant)
 const lifetime = 24 * 3600 * 1000
-const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const makeCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),v=>alphabet[v%32]).join('')
+const makeCode=()=>String(Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*10000/4294967296)).padStart(4,'0')
 function requireThat(ok, message) { if(!ok) throw Error(message) }
 function settings(input={}) {
   const {variant, sb, bb, stack, ante, capacity, bounty, straddle}=input
+  if(variant==='party')return {variant,capacity:10,stack:0}
   if(variant==='land3'||variant==='land4')return {variant,capacity:Number(variant.at(-1)),stack:0}
   const valid=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi
   requireThat(['nlh','plo','bomb','pine'].includes(variant),'Pick a game')
@@ -39,10 +41,12 @@ const playing=r=>r.hand&&r.hand.phase!=='complete'
 const atSeat=(r,s)=>r.players.find(p=>p.seat===s)
 function advance(r, now){
   r.turn++
+  if(party(r)&&r.hand?.phase==='pick'){r.deadline=now+60000;return}
   r.deadline=playing(r)?now+(atSeat(r,r.hand.actor).bot?1050:60000):0
 }
 function expire(r,now){
   if(!r.deadline||now<r.deadline)return false
+  if(party(r)){autoParty(r);advance(r,now);return true}
   const s=r.hand.actor,p=atSeat(r,s), l=(land(r)?legalLand:legal)(r,s)
   if(land(r)){
     if(l.bids)actLand(r,s,'bid',p.bot&&!r.hand.bid?1:0)
@@ -66,9 +70,13 @@ function change(r,p,b,now){
   switch(b.op){
     case 'deal':
       hostOnly();between();current()
-      archive(r);(land(r)?startLand:start)(r);advance(r,now);break
+      archive(r);(party(r)?startParty:land(r)?startLand:start)(r);advance(r,now);break
     case 'act':
-      current();(land(r)?actLand:act)(r,p.seat,b.action,b.amount);advance(r,now);break
+      current()
+      ;(party(r)?actParty:land(r)?actLand:act)(r,p.seat,b.action,b.amount)
+      // All simultaneous submissions share one phase token and deadline.
+      if(!party(r)||r.hand.phase!=='pick')advance(r,now)
+      break
     case 'bot':
       hostOnly();between()
       join(r,null,['Aspen','Maple','Cedar','Birch','Larch','Spruce','Alder','Willow','Pine','Fir','Yew'].map(n=>n+' AI').find(n=>!r.players.some(q=>n===q.name)),true)
@@ -77,7 +85,7 @@ function change(r,p,b,now){
     case 'straddle':
       requireThat(r.settings.straddle,'Straddles disabled');p.straddle=!!b.value;break
     case 'rebuy':
-      between();requireThat(!land(r),'This game uses points')
+      between();requireThat(!party(r)&&!land(r),'This game uses points')
       { const q=host&&b.seat!=null?atSeat(r,b.seat):p
         requireThat(q?.stack===0,'Rebuy when out of chips')
         q.stack=r.settings.stack;q.buyins++;q.away=false }
@@ -99,7 +107,7 @@ function change(r,p,b,now){
     case 'game':
       hostOnly();between()
       {const next=settings({...r.settings,...b.settings,capacity:r.settings.capacity,stack:r.settings.stack})
-       requireThat(!land(r)&&!land({settings:next}),'Start a new table to change game families')
+       requireThat(!party(r)&&next.variant!=='party'&&!land(r)&&!land({settings:next}),'Start a new table to change game families')
        archive(r);r.settings=next}
       break
     case 'chat': {
@@ -116,7 +124,7 @@ function snapshot(r,p,now){
   return {code:r.code,me:p.seat,host:r.host,claimable:now-r.hostSeen>90000,
     players:r.players.map(({token,sent,...publicInfo})=>publicInfo),
     settings:r.settings,turn:r.turn,number:r.number,button:r.button,now,deadline:r.deadline,
-    chat:r.chat,history:r.history,hand:(land(r)?viewLand:view)(r,p.seat),legal:(land(r)?legalLand:legal)(r,p.seat)}
+    chat:r.chat,history:r.history,hand:(party(r)?viewParty:land(r)?viewLand:view)(r,p.seat),legal:(party(r)?legalParty:land(r)?legalLand:legal)(r,p.seat)}
 }
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function handler(request,env){
@@ -124,8 +132,9 @@ export async function handler(request,env){
   let b
   try{
     const text=await request.text()
-    if(text.length>4096)throw Error()
+    if(text.length>135168)throw Error()
     b=JSON.parse(text)
+    if(text.length>4096&&!(b?.op==='create'&&b.settings?.variant==='party'))throw Error()
     if(!b||typeof b.token!=='string'||!/^[a-f0-9-]{36}$/i.test(b.token))throw Error()
   }catch{return json({error:'Invalid request'},400)}
   const {DB}=env
@@ -136,13 +145,19 @@ export async function handler(request,env){
     let r,p
     try{
       r={code,settings:settings(b.settings),players:[],host:0,hostSeen:now,hand:null,button:null,turn:0,number:0,deadline:0,chat:[],history:[]}
+      if(party(r)){r.pack=customPack(b.pack);r.settings.custom=!!r.pack}
       p=join(r,token,b.name)
     }catch(e){return json({error:e.message},400)}
     await DB.prepare('DELETE FROM rooms WHERE updated < ?').bind(now-lifetime).run()
-    await DB.prepare('INSERT INTO rooms VALUES (?, ?, 1, ?)').bind(code,JSON.stringify(r),now).run()
-    return json(snapshot(r,p,now))
+    // A concurrent creator must never replace another room.
+    for(let attempt=0;attempt<32;attempt++){
+      if(attempt)r.code=makeCode()
+      const created=await DB.prepare('INSERT INTO rooms VALUES (?, ?, 1, ?) ON CONFLICT(code) DO NOTHING').bind(r.code,JSON.stringify(r),now).run()
+      if(created.meta.changes)return json(snapshot(r,p,now))
+    }
+    return json({error:'No free code found. Try again shortly.'},503)
   }
-  if(typeof b.code!=='string'||!/^[A-Z0-9]{8}$/.test(b.code))return json({error:'Enter an 8-character table code'},400)
+  if(typeof b.code!=='string'||!/^(?:[0-9]{4}|[A-Z0-9]{8})$/.test(b.code))return json({error:'Enter a 4-digit table code'},400)
   // Compare-and-swap serializes simultaneous requests from multiple Workers.
   for(let attempt=0;attempt<12;attempt++){
     const row=await DB.prepare('SELECT data,rev FROM rooms WHERE code=? AND updated>=?').bind(b.code,now-lifetime).first()

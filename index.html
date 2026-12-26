@@ -23,7 +23,7 @@
 <div class="tabs"><button data-do="new" class="on"><svg class="icon"><use href="#plus"/></svg>Create table</button><button data-do="join"><svg class="icon"><use href="#join"/></svg>Join table</button></div>
 <form id="entry">
 <label>Display name<span class="field"><svg class="icon"><use href="#user"/></svg><input id="nickname" required placeholder="Enter your name" autocomplete="nickname" maxlength="20"></span></label>
-<div id="joining" hidden><label>Table code<input id="code" maxlength="1200" placeholder="8-character code or invite link" autocomplete="off"></label></div>
+<div id="joining" hidden><label>Table code<input id="code" maxlength="1200" placeholder="4-digit code or invite link" autocomplete="off"></label></div>
 <div id="creating">
 <label>Game<span class="field game"><svg class="icon"><use href="#cards"/></svg><select id="game"></select><svg class="icon end"><use href="#down"/></svg></span></label>
 <div id="poker">
@@ -33,6 +33,7 @@
 <label class="line" id="borow">7–2 bounty <small>3 BB</small><input class="switch" type="checkbox" id="bounty"></label>
 </div>
 <p id="detail" hidden></p>
+<details id="custom" hidden><summary>Use a custom deck</summary><p>Optional JSON file with two lists of text cards, <code>prompts</code> and <code>answers</code>. Include at least 2 prompts and 14 answers. Up to 128 KB. Shared only with this table.</p><input type="file" id="pack" aria-label="Custom deck" accept=".json,application/json"><button type="button" data-do="clearpack">Use house deck</button></details>
 </div>
 <button id="submit" class="gold">Create table</button>
 </form>

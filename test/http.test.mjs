@@ -189,3 +189,94 @@ test('host recovery, chat, timeout, auto-fold and seat replacement',async t=>{
  assert.equal(newbie.me,0)
 })
 
+
+test('four-digit room codes keep leading zeros and retry occupied numbers without overwriting',async t=>{
+ const values=[0,0,0x80000000]
+ const tokens=[crypto.randomUUID(),crypto.randomUUID()]
+ const db=new DatabaseSync(':memory:')
+ t.after(()=>db.close())
+ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
+ const DB={prepare:sql=>({bind:(...args)=>({
+   run:()=>({meta:db.prepare(sql).run(...args)}),first:()=>db.prepare(sql).get(...args)
+ })})}
+ const send=async(token,b)=>(await handler(new Request('https://example.org/api',{method:'POST',
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...b})}),{DB})).json()
+ t.mock.method(crypto,'getRandomValues',v=>{v[0]=values.shift();return v})
+ const create={op:'create',name:'Zero',settings:{variant:'party'}}
+ assert.equal((await send(tokens[0],create)).code,'0000')
+ assert.equal((await send(tokens[1],{...create,name:'Other'})).code,'5000')
+ assert.equal((await send(tokens[0],{op:'state',code:'0000'})).players[0].name,'Zero')
+ db.exec("UPDATE rooms SET code='ABCDEFGH' WHERE code='0000'")
+ assert.equal((await send(tokens[1],{op:'join',name:'Two',code:'ABCDEFGH'})).players.length,2)
+})
+
+test('Double Take accepts concurrent private picks, shuffles anonymous entries, then rotates judges',async t=>{
+ const {host,ok,post}=await fixture(t,'party')
+ assert.match(host.code,/^[0-9]{4}$/)
+ await ok(1,'join',{name:'Ben'})
+ assert.equal((await post(0,'deal',{turn:0})).ok,false)
+ await ok(2,'join',{name:'Cal'})
+ const judge=await ok(0,'deal',{turn:0})
+ assert.equal(judge.hand.actor,0)
+ assert.equal(judge.hand.cards,undefined)
+ assert.equal(judge.hand.pair.length,2)
+ const [a,b]=await Promise.all([ok(1,'state'),ok(2,'state')])
+ assert.equal(new Set([...a.hand.cards,...b.hand.cards]).size,14)
+ assert.ok(!JSON.stringify(judge).includes(a.hand.cards[0]))
+ const submit={turn:a.turn,action:'submit',amount:[0,0]}
+ assert.equal((await post(0,'act',submit)).ok,false)
+ assert.equal((await post(1,'act',{...submit,amount:[0,7]})).ok,false)
+ const [x,y]=await Promise.all([ok(1,'act',submit),ok(2,'act',{...submit,amount:[1,1]})])
+ assert.equal([x,y].filter(v=>v.hand.phase==='judge').length,1)
+ assert.equal((await post(1,'act',submit)).ok,false)
+ const j=await ok(0,'state')
+ assert.equal(j.hand.phase,'judge')
+ for(const e of j.hand.entries)assert.deepEqual(Object.keys(e).sort(),['answer','prompt'])
+ const award={turn:j.turn,action:'award',amount:j.hand.entries.findIndex(e=>e.answer===a.hand.cards[0])}
+ assert.equal((await post(1,'act',award)).ok,false)
+ const result=await ok(0,'act',award)
+ assert.equal(result.hand.entries[award.amount].seat,1)
+ assert.equal(result.players[1].stack,1)
+ assert.equal((await post(0,'act',award)).ok,false)
+ const next=await ok(0,'deal',{turn:result.turn})
+ assert.equal(next.hand.actor,1)
+ assert.equal(next.hand.pair.some(p=>j.hand.pair.includes(p)),false)
+ assert.equal((await ok(3,'join',{name:'Late'})).legal,null)
+ assert.equal((await post(0,'game',{settings:{variant:'nlh'}})).ok,false)
+})
+
+test('Double Take room survives absent players and judges',async t=>{
+ const {ok}=await fixture(t,'party')
+ await ok(1,'join',{name:'Ben'})
+ await ok(0,'bot')
+ const h=await ok(0,'deal',{turn:0})
+ assert.equal(h.hand.submitted,1)
+ const now=Date.now
+ t.after(()=>{Date.now=now})
+ Date.now=()=>h.deadline+1
+ const j=await ok(0,'state')
+ assert.equal(j.hand.phase,'judge')
+ Date.now=()=>j.deadline+1
+ assert.equal((await ok(0,'state')).hand.phase,'complete')
+})
+
+import {startParty,actParty,customPack,viewParty} from '../party.mjs'
+test('Double Take custom packs, ten players, first to five, and rematch',()=>{
+ const answers=Array.from({length:70},(_,i)=>'Line '+i)
+ const prompts=['First','Second']
+ assert.throws(()=>customPack({prompts,answers:answers.slice(0,9)}))
+ assert.throws(()=>customPack({prompts:['same','same'],answers}))
+ const players=Array.from({length:10},(_,seat)=>({name:'P'+seat,seat,bot:true,stack:0}))
+ const r={players,button:null,number:0,pack:customPack({prompts,answers})}
+ for(let i=0;i<5;i++){
+  startParty(r)
+  const judge=viewParty(r,i)
+  assert.equal(judge.entries.length,9)
+  assert.deepEqual([...judge.pair].sort(),prompts)
+  assert.ok(judge.entries.every(e=>answers.includes(e.answer)))
+  actParty(r,i,'award',r.hand.entries.findIndex(e=>e.seat===9))
+ }
+ assert.equal(players[9].stack,5)
+ startParty(r)
+ assert.equal(players[9].stack,0)
+})

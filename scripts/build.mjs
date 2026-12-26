@@ -2,7 +2,7 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync as mkdir,copyFileSync,existsSync} from 'node:fs'
 const source=f=>read(f,'utf8')
 const mod=(f,names)=>`const {${names}}=(()=>{\n${source(f+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')}\nreturn {${names}}})()\n`
-const server=mod('settle','settle')+mod('engine','start,act,legal,view')+mod('combos','combo,beats,suggest')+mod('landlord','startLand,actLand,legalLand,viewLand')+mod('service','handler')
+const server=mod('settle','settle')+mod('engine','start,act,legal,view')+mod('combos','combo,beats,suggest')+mod('landlord','startLand,actLand,legalLand,viewLand')+mod('party','startParty,actParty,viewParty,legalParty,autoParty,customPack')+mod('service','handler')
 const brand=JSON.parse(source('brand.json')).replaceAll('&','&amp;')
 const html=source('index.html').replaceAll('__BRAND__',()=>brand).replace('/*STYLE*/',()=>source('app.css'))
 const app=source('client.js')
