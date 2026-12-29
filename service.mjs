@@ -172,7 +172,7 @@ function snapshot(r,p,now){
   return {code:r.code,me:p.seat,host:r.host,claimable:now-r.hostSeen>90000,
     players:r.players.map(({token,sent,...publicInfo})=>publicInfo),
     settings:r.settings,...(mj(r)?{matchOver:r.mjRotation===16}:{}),turn:r.turn,number:r.number,button:r.button,now,deadline:r.deadline,
-    chat:r.chat,history:r.history,hand:(mj(r)?viewMJ:party(r)?viewParty:land(r)?viewLand:view)(r,p.seat),legal:(mj(r)?legalMJ:party(r)?legalParty:land(r)?legalLand:legal)(r,p.seat)}
+    chat:r.chat,history:mj(r)?r.history.map(item=>({...item,log:item.log.map(line=>line.replace(/ · concealed kong · .+$/,' · concealed kong'))})):r.history,hand:(mj(r)?viewMJ:party(r)?viewParty:land(r)?viewLand:view)(r,p.seat),legal:(mj(r)?legalMJ:party(r)?legalParty:land(r)?legalLand:legal)(r,p.seat)}
 }
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function handler(request,env){

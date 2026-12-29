@@ -13,61 +13,32 @@ const mjFace=(()=>{
  const line=(d,c,w=3)=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round" fill="none"/>'
  const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>'
  const wrap=(transform,body)=>'<g transform="'+transform+'">'+body+'</g>'
- const text=(s,x,y,size,c)=>'<text text-anchor="middle" x="'+x+'" y="'+y+'" font-size="'+size+'" fill="'+c+'">'+s+'</text>'
  const petals=(n,shape)=>Array.from({length:n},(_,i)=>wrap('rotate('+i*360/n+')',shape)).join('')
- const numeral=[
-  'M3 19Q18 18 35 17','M7 10L30 9M3 28L35 26','M6 6L31 5M9 18L28 17M3 31L35 29',
-  'M3 6L5 32M4 7L35 5L33 30L5 31M15 7Q16 20 5 24M23 7V19Q23 22 32 20',
-  'M5 6L32 5M18 6L12 31M7 17L28 16L26 30M3 32L35 30',
-  'M16 3L21 8M3 14L35 12M14 20L5 32M24 20L33 31',
-  'M3 18L35 12M16 3V26Q15 35 32 29L34 23',
-  'M13 11Q11 24 3 30M21 6Q27 25 35 30',
-  'M4 14L27 11L24 27Q23 35 34 30L35 25M15 3Q16 22 4 33'
- ]
- const wan='M3 6L39 5M13 2L14 10M29 1L28 9M8 13L9 25L34 24L35 12ZM9 19L34 18M4 41L3 29L39 28L38 42L33 40M21 13L20 35M11 37L29 34M28 31L31 37'
- const honor=[
-  'M3 9L40 7M8 15L9 29L35 28L36 14ZM9 22L35 21M21 2V42M20 28Q14 36 2 40M22 28Q31 35 41 38',
-  'M3 8L40 7M22 2L20 14M5 42L4 15L39 14L38 42L33 40M14 18L17 23M28 18L25 23M11 25L32 24M11 32L32 31M21 25V40',
-  'M2 5L40 4M5 40L4 15L39 14L38 39L5 40M15 5V19Q15 27 6 30M27 5L26 24Q26 29 37 27',
-  'M16 4V41M3 16L16 15M2 35L16 28M27 3V34Q26 41 39 37L41 30M28 20L39 11',
-  'M4 12L5 31M4 13L38 11L36 29L5 30M21 1V43',
-  'M6 4L18 3Q14 13 2 18M4 9L9 13M23 2Q30 13 41 16M31 3L27 7M38 7L34 11M13 15L30 14M5 21L17 20V26H7L5 32L18 31L15 41L9 40M22 26L26 20L33 19V24L40 23M23 29L36 28Q31 38 20 41M25 31Q30 38 40 40'
- ]
+ // Generous margins keep each symbol distinct even on the discard rows.
+ const glyph=(letter,y,size,c)=>'<text class="mj-glyph" text-anchor="middle" x="36" y="'+y+'" font-size="'+size+'" fill="'+c+'">'+letter+'</text>'
+ const index=(letter,y,size,c)=>'<text class="mj-index" text-anchor="middle" x="36" y="'+y+'" font-size="'+size+'" fill="'+c+'">'+letter+'</text>'
  function honors(i){
-  const c=[ink,ink,ink,ink,red,jade,blue][i]
-  const mark=i===6?line('M13 29H59V84H13Z',blue,6)+line('M20 36H52V77H20Z',blue,2)+line('M13 43V52M59 60V69M23 84H32M40 29H49',bone,2)
-   :wrap('translate(9 29) scale(1.28)',line(honor[i],c,i===5?3.35:4.1))
-  return text(['E','S','W','N','R','G','Wh'][i],i===6?21:14,21,i===6?19:22,c)+mark
+  if(i===6)return line('M16 20H56V80H16Z',blue,5)+line('M22 26H50V74H22Z',blue,1.5)
+  if(i>=4)return glyph(i===4?'中':'發',70,56,i===4?red:jade)
+  return glyph('東南西北'[i],56,52,ink)+index('ESWN'[i],84,23,ink)
  }
- // A crane perched on a bamboo stem marks the one of bamboo.
- function crane(){
-  return path('M8 82Q18 61 41 56L24 78Z',blue)+path('M17 85L27 61L46 53L28 80Z',jade)+
-   line('M40 66L38 82M49 63L48 80M22 85L60 79',jade,3)+
-   path('M17 65Q21 49 39 47C48 45 35 38 35 31Q35 16 49 20C62 27 45 38 54 51Q62 74 17 65Z',ink)+
-   path('M18 66Q23 44 47 49Q46 62 18 66Z',jade)+line('M25 61L39 53M35 61L41 57',bone,2)+
-   path('M53 26L68 32L51 32Z',gold)+circle(45,23,6,red)+circle(49,29,2,bone)
- }
- // Pips and bamboo share a three-by-three lattice.
- const layouts=['','4','17','246','0268','02468','023568','0123568','01235678','012345678']
  function suit(n,bam){
-  if(n===1&&bam)return crane()
-  if(n===1)return wrap('translate(36 55)',circle(0,0,31,jade)+circle(0,0,27,bone)+
-   petals(12,path('M0 -27Q9 -19 0 -12Q-9 -19 0 -27Z',jade))+circle(0,0,14,blue)+circle(0,0,11,bone)+circle(0,0,9,red)+circle(0,0,3,bone))
-  const palette=bam?['','','gg','ggg','gbbg','ggrgg','gggggg','rrrgggg','gggggggg','bbbrrrggg']:
-   ['','','gb','brg','gbbg','gbrbg','ggrrrr','gggrrrr','bbbbbbbb','gggrrrbbb']
-  return [...layouts[n]].map((v,k)=>{
-   let x=36+(v%3-1)*(n<=5?18:n===6?14:21),y=56+(Math.floor(v/3)-1)*(n===2?15:22)
-   if(n===7&&k<3){x=13+k*22;y=33+k*3}
-   if(n===7&&k>=3)x=x<36?22:50
-   if(n===8){x=14+(k%4)*15;y=k<4?39:69}
-   const c=({g:jade,b:blue,r:red})[palette[n][k]]
+  if(n===1&&!bam)return circle(36,50,25,blue)+circle(36,50,20,bone)+circle(36,50,16,blue)+circle(36,50,12,bone)+circle(36,50,8,red)
+  if(n===1)return wrap('translate(0 -3)',path('M14 74Q19 48 42 45C54 43 37 24 47 20Q53 18 56 25L64 29L55 30Q51 32 54 46Q61 72 25 66L14 79Z',jade)+path('M15 74Q24 51 46 49Q40 66 15 74',blue)+line('M35 67V81M45 65V80M25 81H53',jade,3)+circle(50,19,4,red)+circle(52,25,1.8,bone))
+  // Uniform two- or three-column grids. The three of each suit is diagonal.
+  const rows=[[],[],[1,1],[1,1,1],[2,2],[2,1,2],[2,2,2],[3,2,2],[2,2,2,2],[3,3,3]][n]
+  const color=bam?jade:blue
+  return rows.map((width,row)=>Array.from({length:width},(_,col)=>{
+   const x=n===3?18+row*18:36+(col-(width-1)/2)*(width===3?19:25)
+   const y=50+(row-(rows.length-1)/2)*(rows.length===4?19:rows.length===2?32:25)
+   const c=(n===3&&row===1||n===5&&row===1||n===7&&row===0||n===9&&row===1)?red:color
    if(bam){
-    const rot=n===8?(k%2?-25:25)*(k<4?1:-1):0
-    return wrap('translate('+x+' '+y+') rotate('+rot+') scale('+(n<5?1.23:n===8 ? .9 : 1)+')',
-     line('M0 -7V7',c,8)+line('M-4 -8H4M-4 0H4M-4 8H4',c,4)+line('M-1 -5V-3M-1 3V5',bone,1.6))
+    const k=n===8?.75:n<=4?1.18:.94
+    return wrap('translate('+x+' '+y+') scale('+k+')',line('M0 -8V8',c,6.5)+line('M-4 -8H4M-4 8H4M-4 0H4',c,3.2))
    }
-   return wrap('translate('+x+' '+y+') scale('+(n===2?1.5:n<5?1.23:n===8 ? .76 : 1)+')',circle(0,0,9.6,c)+circle(0,0,5.3,bone)+circle(0,0,3.4,c))
-  }).join('')
+   const radius=n===2?13:n<=4?10.6:n===8?8:n===9||width===3?7.9:9.2
+   return circle(x,y,radius,c)+circle(x,y,radius*.48,bone)
+  }).join('')).join('')
  }
  function bonus(i){
   const c=[red,blue,gold,jade,red,gold,red,blue][i]
@@ -85,15 +56,12 @@ const mjFace=(()=>{
    path('M35 78L10 64L17 59L6 44L24 49L20 35L31 42L37 21L44 41L54 34L49 51L66 44L55 60L62 64Z',red)+line('M35 85L38 46',gold),
    wrap('translate(36 56)',petals(6,line('M0 0V-30M-7 -23L0 -15L7 -23',blue,3.8)))
   ][i]
-  return text((i<4?'F':'S')+(i%4+1),18,20,19,c)+design
+  return wrap('translate(6 -7) scale(.83)',design)+index((i<4?'F':'S')+(i%4+1),92,18,c)
  }
  const faces=Array.from({length:43},(_,t)=>{
   const n=t%9+1
-  const art=t===42?path('M0 0H72V100H0Z',jade)+line('M7 8H65V92H7ZM36 23L56 50L36 77L16 50Z','#dfcb8a',2)+wrap('translate(36 50)',petals(6,path('M0 0Q-10 -9 0 -15Q10 -9 0 0Z','#dfcb8a'))):
-   t>=34?bonus(t-34):t>=27?honors(t-27):
-   text(n,13,22,24,t<9?red:t<18?jade:blue)+(t<9?
-    wrap('translate(23 6) scale(1.07)',line(numeral[n-1],ink,4.7))+wrap('translate(11 42) scale(1.14)',line(wan,red,3.3)):
-    suit(n,t<18))
+  const art=t===42?path('M0 0H72V100H0Z','#256381')+line('M6 7H66V93H6Z','#7fa5b8',1.8):
+   t>=34?bonus(t-34):t>=27?honors(t-27):t<9?index(n,42,45,ink)+glyph('萬',86,44,red):suit(n,t<18)
   return '<svg aria-hidden="true" viewBox="0 0 72 100" focusable="false">'+art+'</svg>'
  })
  return tile=>faces[tile??42]

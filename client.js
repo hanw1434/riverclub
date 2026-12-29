@@ -454,7 +454,7 @@ document.addEventListener('click',async e=>{
  const me=player(r.me),h=r.hand,l=r.legal
  switch(a){
   case 'sortRack':rackOrder.reset(rackKey());render();return
-  case 'mjpick':case 'mjdiscard':case 'mjwin':case 'mjkong':case 'mjcall':case 'mjscore':
+  case 'mjinspect':case 'mjpick':case 'mjdiscard':case 'mjwin':case 'mjkong':case 'mjcall':case 'mjscore':
    return mjClick(a,n)
   case 'prompt':case 'answer':case 'favorite':{
    const slot=a==='answer'?1:0

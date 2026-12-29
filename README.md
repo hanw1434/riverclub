@@ -41,6 +41,8 @@ Four active seats play Hong Kong Old Style with Riverclub house rules. Add pract
 
 The three-fan minimum includes bonus tiles. Seven distinct pairs and thirteen orphans qualify alongside four groups and a pair. The base payment for 3 through 10+ fan is 8, 16, 24, 32, 48, 64, 96 or 128 points. On a discard the supplier pays double and the other two pay the base. On a self draw each opponent pays double. East repeats after winning or a draw. Four dealer changes advance the wind, and North ends the match. New matches reset room points. See **How to play → Mahjong** for all patterns and house variations. Rules draw on [Mahjong Wiki](https://mahjong.wikidot.com/rules:hong-kong-old-style-scoring) and [Mahjong Planet](https://mahjong-planet.com/rules/hong-kong/).
 
+The Mahjong table faces your seat. Four double-stacked walls shrink as the wall empties. The count is exact, with the remaining tiles spread evenly among the four walls. Tap a name or discard pile to inspect exposed tiles. Other players see only the size of your concealed hand and the backs of concealed kongs until you win.
+
 In Mahjong and Landlord, drag your own tiles or cards into place. Use Alt + Left/Right or Alt + Home/End on a focused item for keyboard sorting. **Sort** resets the order. The arrangement stays local to the current hand and tab, and new draws or reserve cards join on the right after manual sorting.
 
 ## Double Take

@@ -177,7 +177,7 @@ export function actMJ(r,s,action,amount){
   if(count(p.tiles,amount)!==4)return offer(r,s,amount,true)
   p.tiles=p.tiles.filter(t=>t!==amount)
   p.melds.push({tiles:Array(4).fill(amount),concealed:true})
-  h.calls++;h.log.push(name(r,s)+' · concealed kong · '+label(amount))
+  h.calls++;h.log.push(name(r,s)+' · concealed kong')
   return draw(r,s,true)
  }
  if(action!=='discard'||!Number.isInteger(amount)||amount<0||amount>=p.tiles.length)throw Error('Choose a tile to discard')
@@ -209,9 +209,13 @@ export function viewMJ(r,s){
  const seats={}
  for(const [id,p] of Object.entries(h.seats)){
   const {wind,melds,flowers,river,tiles}=p
-  seats[id]={wind,melds,flowers,river,tiles:+id===s||result?.winner===+id?tiles:tiles.map(()=>null)}
+  const revealed=+id===s||result?.winner===+id
+  seats[id]={wind,flowers,river,tiles:revealed?tiles:tiles.map(()=>null),
+   melds:melds.map(m=>revealed||!m.concealed?m:{concealed:true,tiles:[null,null,null,null]})}
  }
  const q=h.pending
- return {phase,actor,round,dealer,log,result,latest,seats,remaining:h.wall.length,
+ // Older in-progress hands recorded the rank in the kong message.
+ const publicLog=log.map(entry=>entry.replace(/ · concealed kong · .+$/,' · concealed kong'))
+ return {phase,actor,round,dealer,log:publicLog,result,latest,seats,remaining:h.wall.length,
   drawn:actor===s?h.drawn:null,offer:q?{from:q.from,t:q.t,rob:q.rob}:null}
 }
