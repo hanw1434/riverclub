@@ -523,3 +523,50 @@ test('Landlord counts active players in legacy four-player rooms and keeps the c
  assert.equal(rem.settings.variant,'land3')
  assert.equal((await ok(0,'bot')).settings.variant,'land4')
 })
+
+test('Mahjong online seats, timer, chat, simultaneous calls, privacy and rejoining',async t=>{
+ const {host,ok,post}=await fixture(t,'mahjong')
+ assert.equal(host.settings.capacity,4)
+ for(let i=1;i<=2;i++)await ok(i,'join',{name:'Seat'+i})
+ assert.equal((await post(0,'deal',{turn:host.turn})).ok,false)
+ await ok(3,'join',{name:'Seat3'})
+ assert.equal((await post(4,'join',{name:'Extra'})).ok,false)
+ assert.equal((await post(0,'game',{settings:{variant:'nlh'}})).ok,false)
+ assert.equal((await post(0,'rebuy')).ok,false)
+ let r=await ok(0,'deal',{turn:host.turn})
+ assert.equal(r.hand.phase,'discard')
+ const guest=await ok(2,'chat',{text:'Nice tiles'})
+ assert.equal(guest.chat[0].text,'Nice tiles')
+ assert.equal(guest.hand.drawn,null)
+ assert.ok(guest.hand.seats[0].tiles.every(v=>v===null))
+ assert.equal(guest.legal,null)
+ assert.equal((await post(2,'act',{action:'discard',amount:0,turn:r.turn})).ok,false)
+ assert.equal((await post(2,'leave')).ok,false)
+ const real=Date.now
+ let now=r.deadline+1
+ t.after(()=>{Date.now=real})
+ Date.now=()=>now
+ r=await ok(0,'state')
+ assert.equal(r.hand.seats[0].river.length,1)
+ for(let turn=0;r.hand.phase!=='complete'&&turn<250;turn++){
+  if(r.hand.offer){
+   assert.equal(r.deadline-now,15000)
+   const viewers=await Promise.all([0,1,2,3].map(i=>ok(i,'state')))
+   assert.ok(viewers.every(v=>!v.hand.pending&&!v.hand.wall))
+   const callers=viewers.filter(v=>v.legal?.claims)
+   assert.ok(callers.length>0)
+   await Promise.all(callers.map(v=>ok(v.me,'act',{action:'claim',amount:-1,turn:v.turn})))
+   r=await ok(0,'state')
+  }else{
+   const v=await ok(r.hand.actor,'state')
+   r=await ok(v.me,'act',{action:v.legal.score?.base?'win':'discard',amount:0,turn:v.turn})
+  }
+ }
+ assert.equal(r.hand.phase,'complete')
+ assert.equal(r.players.reduce((total,p)=>total+p.stack,0),0)
+ await ok(1,'leave')
+ const back=await ok(1,'join',{name:'New name'})
+ assert.equal(back.restored,true)
+ assert.equal(back.players.find(p=>p.seat===back.me).stack,r.players.find(p=>p.seat===1).stack)
+ assert.equal(back.history.length,1)
+})

@@ -4,7 +4,7 @@
 
 Select a game (Fight the Landlord is preselected), create a table, and send friends the invite link or four-digit code. The host starts the deal.
 
-Original play-chip card room with a Hangzhou West Lake backdrop. No payments, accounts, outside card services or npm runtime packages. Use Node 22.13+ with node:sqlite, or Node 24+.
+Original play-chip card and tile room with a Hangzhou West Lake backdrop. No payments, accounts, outside card services or npm runtime packages. Use Node 22.13+ with node:sqlite, or Node 24+.
 
 ## Play now
 
@@ -34,6 +34,14 @@ The host deals each hand manually, can use **Change game** between poker hands t
 - The first player out wins for their side. Each farmer exchanges the final stake with the landlord. Bombs and rockets double the stake, except four-player bombs require at least six cards to double. A spring or anti-spring doubles once more. Four players need all four jokers for a rocket. Pair wings only and no quad attachments in four-player games. No regional instant-win declarations, wild cards or farmer bomb caps. See How to play in the lobby for patterns and examples.
 
 Rules references: [Wikipedia, Dou dizhu](https://en.wikipedia.org/wiki/Dou_dizhu) and [Pagat, Fight the Landlord](https://www.pagat.com/climbing/doudizhu.html). The opening bidder rotates by request. Pagat supplies the four-player scoring and attachment rules.
+
+## Mahjong (麻将)
+
+Four active seats play Hong Kong Old Style with Riverclub house rules. Add practice players to fill a table. The 144-tile wall includes flowers and seasons. Draws and replacements are automatic. Select a tile and confirm **Discard**. Eligible players have 15 seconds to claim. Wins outrank pungs and kongs, then chows. Closest in turn order breaks ties. A 60-second turn timeout takes a valid win or discards the last tile in server order.
+
+The three-fan minimum includes bonus tiles. Seven distinct pairs and thirteen orphans qualify alongside four groups and a pair. The base payment for 3 through 10+ fan is 8, 16, 24, 32, 48, 64, 96 or 128 points. On a discard the supplier pays double and the other two pay the base. On a self draw each opponent pays double. East repeats after winning or a draw. Four dealer changes advance the wind, and North ends the match. New matches reset room points. See **How to play → Mahjong** for all patterns and house variations. Rules draw on [Mahjong Wiki](https://mahjong.wikidot.com/rules:hong-kong-old-style-scoring) and [Mahjong Planet](https://mahjong-planet.com/rules/hong-kong/).
+
+In Mahjong and Landlord, drag your own tiles or cards into place. Use Alt + Left/Right or Alt + Home/End on a focused item for keyboard sorting. **Sort** resets the order. The arrangement stays local to the current hand and tab, and new draws or reserve cards join on the right after manual sorting.
 
 ## Double Take
 

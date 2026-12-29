@@ -5,7 +5,7 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`
 const crest='<svg aria-hidden="true"><use href="#crest"/></svg>'
 const btn=(a,label,cls='',off=false)=>`<button type="button" data-do="${a}" class="${cls}" ${off?'disabled':''}>${label}</button>`
-const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',drawmaha:'Drawmaha',draw27:'Drawmaha · 2–7 Low',red:'Red River Hold’em',party:'Double Take · Party cards'}
+const games={land3:'Fight the Landlord (斗地主) · 3 players',land4:'Fight the Landlord (斗地主) · 4 players',nlh:'No-Limit Hold’em',mahjong:'Mahjong (麻将) · 4 players',plo:'Pot-Limit Omaha',bomb:'Double Board PLO Bomb Pot',pine:'Face-up Pineapple',drawmaha:'Drawmaha',draw27:'Drawmaha · 2–7 Low',red:'Red River Hold’em',party:'Double Take · Party cards'}
 const drawGame=v=>v==='drawmaha'||v==='draw27'
 const land=v=>v?.startsWith('land')
 const fmt=n=>n.toLocaleString('en-US')
@@ -13,7 +13,7 @@ const get=k=>{try{return localStorage.getItem('club:'+k)}catch{return null}}
 const save=(k,v)=>{try{localStorage.setItem('club:'+k,v)}catch{}}
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(18)),v=>v.toString(16).padStart(2,'0')).join('')
 const offline=typeof offlineCall==='function'
-const opts=(game,all,choices=games)=>Object.entries(choices).filter(([v])=>all||(!land(v)&&v!=='party')).map(([v,n])=>`<option value="${v}" ${game===v?'selected':''}>${n}</option>`).join('')
+const opts=(game,all,choices=games)=>Object.entries(choices).filter(([v])=>all||(!land(v)&&v!=='mahjong'&&v!=='party')).map(([v,n])=>`<option value="${v}" ${game===v?'selected':''}>${n}</option>`).join('')
 const codeFrom=t=>{try{t=new URL(t).searchParams.get('table')||t}catch{}return t.trim().toUpperCase().replace(/[-\s]/g,'')}
 const link=()=>location.origin+location.pathname+'?table='+r.code
 let joining=false,r=null,token='',polling=false,busy=false,activeModal='',selected=[],stamp=0,offset=0,toastTimer
@@ -37,6 +37,7 @@ function rules(v=r?.settings.variant||$('game').value){
   drawmaha:drawRules+'The other half goes to the best high hand using all five private cards. You can win both halves.',
   draw27:drawRules+'The other half goes to the lowest five private cards. Aces are high. Pairs, straights and flushes count against you. An unsuited 7–5–4–3–2 is best. There is no qualifying cutoff.',
   red:'Play no-limit Hold’em through the turn. Bet on every river card. A heart or diamond adds another community card after betting. A club or spade ends the run after its betting round. Use the best five cards from your two cards and the entire board. <a target="_blank" rel="noreferrer" href="https://www.theasianpokertour.com/info/poker-rules/redriverholdem">Asian Poker Tour rules</a>',
+  mahjong:'Hong Kong Old Style · Riverclub house rules. Four players, 144 tiles and a three-fan minimum. Win the match by finishing four wind rounds with the most points.',
   party:'3–10 players. Each round offers two prompts. Everyone except the judge chooses one prompt and one private answer. Submit before the timer runs out. The judge sees the shuffled pairs without names and awards one point to a favorite. The judge rotates each round. First to five wins. Practice players and expired timers make random choices.',
   nlh:'Two private cards. Use any five of your cards and the five on the board. Play preflop, flop, turn and river. A no-limit raise can put your entire stack in play.',
   plo:'Four private cards. Use exactly two from your hand and three from the board. The maximum raise adds the size of the pot after your call.',
@@ -49,9 +50,10 @@ function rules(v=r?.settings.variant||$('game').value){
  const common=section('Table size','Each deal uses one deck for three active players or two decks for four. Anyone joining mid-hand plays from the next deal. Points carry over when the table size changes.')+section('Bidding & scoring','The first bidder rotates counterclockwise each deal. Pass or raise to 1, 2 or 3 points. A 3 wins immediately, otherwise bidding ends after all others pass consecutively. If everyone passes, redeal. Reveal the reserve cards and give them to the winner, who leads. The landlord plays alone. The first side to empty one hand wins. Each farmer wins or loses the final stake against the landlord. Double it for a spring (no farmer plays) or anti-spring (landlord plays only once and loses).')+section('Playing combinations','Play counterclockwise. Pass or beat the same pattern and length. If all others pass, lead fresh. Ranks go from 3 up through A, 2, black joker, colorful joker. Both jokers show a J with a jester’s cap. Suits do not break ties. Play singles, pairs, triples, straights of 5+, consecutive pairs of 3+ ranks or airplanes of 2+ consecutive triples. Runs stop at A. Wings must differ from core ranks. Pair wings must have distinct ranks. Bombs beat ordinary plays and rockets beat everything. A pass does not rule you out later. <a href="https://en.wikipedia.org/wiki/Dou_dizhu" target="_blank" rel="noreferrer">Wikipedia</a> · <a href="https://www.pagat.com/climbing/doudizhu.html" target="_blank" rel="noreferrer">Pagat</a>')
  const extras=v==='bomb'?'':(v==='plo'||drawGame(v))?section('Straddle','With 3+ players, opt in via Table to post a live 2 BB straddle after the big blind.'):section('Straddle & 7–2 bounty','With 3+ players, the seat after the big blind can opt in via Table before a deal for a live 2 BB straddle. No straddles in bomb pots. Win outright with 7–2 offsuit to collect up to 3 BB from each dealt opponent’s remaining stack. Show the winning cards, even after folds. No bounty on split pots.'+(v==='pine'?' A completed discard is required.':''))
  const drawInfo=drawGame(v)?section('Rotation and the draw','Up to eight players are dealt in. The extra seats before the button rest, rotating each deal. If the deck runs short, earlier discards are shuffled back in for later players. You cannot redraw your own discards. The Omaha half gets any odd chip. A draw timeout stands pat. <a target="_blank" rel="noreferrer" href="https://www.countingouts.com/drawmaha-rules-and-basic-strategy/">Counting Outs guide</a>'):''
- const controls=section('Table controls','Share the table code or invite link. The host can remove players between deals. Rejoin the same room in this browser to recover your score or chips. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'?'':land(v)?' After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
- const picker='<label>Game<span class="field"><select id="rulegame">'+opts(v,true)+'</select>'+icon('book')+icon('down').replace('icon','icon end')+'</span></label>'
- showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(land(v)?common:v==='party'?'':extras)+drawInfo+controls,'rules')
+ const controls=section('Table controls','Share the table code or invite link. The host can remove players between deals. Rejoin the same room in this browser to recover your score or chips. If the host disconnects for 90 seconds, another player can claim the role.'+(v==='party'||v==='mahjong'?'':land(v)?' Drag cards to reorder, or use Alt + arrow keys. Sort restores their original order. After 60 seconds, the table passes or leads an available card.':' The host can switch poker games between hands. The 60-second timer checks or folds, then sits you out next hand. Rejoin from Table.'+(v==='pine'?' On a discard timeout, the first card is shown.':'')))
+ const {land3,land4,mahjong,...otherRules}=games
+ const picker='<label>Game<span class="field"><select id="rulegame">'+opts(v,true,{land3,land4,mahjong,...otherRules})+'</select>'+icon('book')+icon('down').replace('icon','icon end')+'</span></label>'
+ showModal('How to play',picker+'<p class="notes">'+descriptions[v]+'</p>'+(v==='mahjong'?mjRules(section):land(v)?common:v==='party'?'':extras)+drawInfo+controls,'rules')
  $('rulegame').onchange=e=>{rules(e.target.value);$('rulegame').focus()}
  $('modal').scrollTop=0
 }
@@ -70,10 +72,10 @@ $('nickname').value=get('name')||''
 function configure(){
  const v=$('game').value,bomb=v==='bomb'
  $('joining').hidden=!joining;$('creating').hidden=joining
- $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
+ $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party'||v==='mahjong';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
  $('borow').hidden=!['nlh','pine','red'].includes(v);$('strow').hidden=bomb
- $('detail').hidden=!(land(v)||v==='pine'||v==='party'||v==='red'||drawGame(v)||bomb)
- $('detail').textContent=drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'Three players use one deck. A fourth player adds a second deck on the next deal. Everyone keeps their points.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
+ $('detail').hidden=!(land(v)||v==='mahjong'||v==='pine'||v==='party'||v==='red'||drawGame(v)||bomb)
+ $('detail').textContent=v==='mahjong'?'Hong Kong Old Style · Four winds, 144 tiles, three fan to win. Play with friends or fill empty seats with practice players.':drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'Three players use one deck. A fourth player adds a second deck on the next deal. Everyone keeps their points.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
  for(const input of $('creating').querySelectorAll('input'))input.disabled=!!input.closest('[hidden]')
  for(const el of document.querySelectorAll('.tabs button'))el.classList.toggle('on',joining===(el.dataset.do==='join'))
  $('submit').textContent=joining?'Join table':'Create table'
@@ -98,10 +100,11 @@ function receive(next){
   else location.replace(link()+'&left=1')
   return
  }
+ if(next.settings.variant==='mahjong'&&old?.turn!==next.turn)selected=[]
  if(!old||old.number!==next.number||(old.hand?.actor===old.me&&old.turn!==next.turn))selected=[]
  r=next;offset=r.now-Date.now()
  $('lobby').hidden=true;$('room').hidden=false
- if(!old||old.turn!==r.turn||old.host!==r.host||old.claimable!==r.claimable||JSON.stringify([old.players,old.settings,old.hand?.phase,old.hand?.submitted])!==JSON.stringify([r.players,r.settings,r.hand?.phase,r.hand?.submitted]))render()
+ if(!old||old.turn!==r.turn||old.host!==r.host||old.claimable!==r.claimable||JSON.stringify([old.players,old.settings,old.hand?.phase,old.hand?.submitted,old.legal?.claims])!==JSON.stringify([r.players,r.settings,r.hand?.phase,r.hand?.submitted,r.legal?.claims]))render()
  updateChat(r.chat)
 }
 $('entry').onsubmit=async e=>{
@@ -120,7 +123,7 @@ $('entry').onsubmit=async e=>{
   save('name',name);save(res.code,token)
   if(!offline)history.replaceState(null,'','?table='+res.code)
   receive(res)
-  if(res.restored)toast('Welcome back · '+fmt(player(r.me).stack)+(isLand()||isParty()?' points':' chips')+' restored')
+  if(res.restored)toast('Welcome back · '+fmt(player(r.me).stack)+(isLand()||isParty()||r.settings.variant==='mahjong'?' points':' chips')+' restored')
   if(!offline&&get(res.code)!==token)toast('Browser storage is unavailable. This seat cannot be restored after leaving.')
  }catch(err){toast(err.message)}finally{busy=false;$('submit').disabled=false}
 }
@@ -158,7 +161,7 @@ const isHost=()=>r.host===r.me
 const isLand=()=>land(r.settings.variant)
 const idle=()=>!r.hand||r.hand.phase==='complete'
 const isParty=()=>r.settings.variant==='party'
-const ready=()=>r.players.filter(p=>!p.away&&(isParty()||isLand()||p.stack>0)).length
+const ready=()=>r.players.filter(p=>!p.away&&(isParty()||isLand()||r.settings.variant==='mahjong'||p.stack>0)).length
 const jokerCap=`<svg aria-hidden="true" class="cap" viewBox="0 0 32 26">
  <path fill="var(--left,currentColor)" d="M9 20Q9 10 3 10Q9 4 16 14L16 20Z"/>
  <path fill="var(--right,currentColor)" d="M23 20Q23 10 29 10Q23 4 16 14L16 20Z"/>
@@ -173,9 +176,14 @@ function card(c,index,action){
  const label=joker?(high?'Colorful joker (high)':'Black joker (low)'):c||'Face down'
  const cls='card '+(!c?'back':joker?(high?'joker colorful':'joker black'):'hd'.includes(c[1])?'red':'')
  const body=!c?'':joker?'<span class="joker-rank">J</span>'+jokerCap:rank+'<i>'+suit+'</i>'
- return action?`<button data-do="${action}:${index}" aria-label="${label}" aria-pressed="${selected.includes(index)}" class="${cls} ${selected.includes(index)?'selected':''}">${body}</button>`:`<span class="${cls}" aria-label="${label}">${body}</span>`
+ return action?`<button data-index="${index}" data-do="${action}:${index}" aria-label="${label}" aria-pressed="${selected.includes(index)}" class="${cls} ${selected.includes(index)?'selected':''}">${body}</button>`:`<span class="${cls}" aria-label="${label}">${body}</span>`
 }
 function cards(a,cls='',action=''){return `<div class="cards ${cls}">${a.map((c,i)=>card(c,i,action)).join('')}</div>`}
+function rackKey(){return r.code+'-'+r.me+'-'+r.number}
+function landRack(values,action){
+ const key=rackKey()
+ return '<div class="cards rack" aria-label="Drag cards to rearrange" data-rack="'+key+'">'+rackOrder.indices(key,values).map(i=>card(values[i],i,action)).join('')+'</div>'
+}
 function results(h){
  return '<div class="results">'+(h.winners.map(w=>`${nameOf(w.seat)} +${fmt(w.amount)} · ${esc(w.description)}`).join('<br>')||'All passed · Redeal')+'</div>'
 }
@@ -261,9 +269,10 @@ function renderParty(){
 
 function render(){
  const s=r.settings,h=r.hand,p=player(r.me)
- $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push'))+`<button id="chatbtn" type="button" aria-controls="tableChat" data-do="chat">${icon('chat')}<span>Chat</span><b id="chatCount" hidden></b></button>`+btn('menu',icon('menu')+'Table')
+ $('bar').innerHTML=`<div class="logo">${crest}${esc(document.title)}</div><div class="meta">${games[s.variant]} ${isLand()||isParty()||r.settings.variant==='mahjong'?'':s.variant==='bomb'?' · Ante '+s.ante:' · '+s.sb+' / '+s.bb} · #${r.number}</div>`+(offline?'<span class="push">Practice</span>':btn('invite',icon('copy')+r.code,'push'))+`<button id="chatbtn" type="button" aria-controls="tableChat" data-do="chat">${icon('chat')}<span>Chat</span><b id="chatCount" hidden></b></button>`+btn('menu',icon('menu')+'Table')
  chatBadge()
  if(isParty())return renderParty()
+ if(s.variant==='mahjong')return renderMJ()
  const ps=r.players.slice().sort((a,b)=>(a.seat-r.me+10)%10-(b.seat-r.me+10)%10)
  $('stage').className=(isLand()?'land ':'')+(ps.length>6?'crowded ':'')+(s.variant==='bomb'?'double':drawGame(s.variant)?'drawtable':s.variant==='red'?'redtable':'')
  $('stage').innerHTML=`<div class="felt"><div class="center">${middle()}</div>${ps.map((q,i)=>seat(q,i,ps.length)).join('')}</div>`
@@ -284,9 +293,10 @@ function render(){
  }else{
   if(isLand()){
    const mine=h.seats[r.me]
-   if(mine)html+=cards(mine.cards,'rack',h.phase==='play'?'pick':'')
+   if(mine)html+=landRack(mine.cards,h.phase==='play'?'pick':'arrange')
    else html+='<span>'+(p.away?'Sitting out':'Joining next deal · '+(ready()===4?'Two decks':'One deck'))+'</span>'
   }
+  if(isLand()&&h.seats[r.me])html+=btn('sortRack','Sort')
   html+='<span class="clock" id="clock"></span>'
   if(!l)html+=`<span>${nameOf(h.actor)} ${h.phase==='bid'?'is bidding':h.phase==='discard'?'is discarding':h.phase==='draw'?'is drawing':'to act'}</span>`
   else if(l.bids)html+=l.bids.map(n=>btn('bid:'+n,n?n+' pt':'Pass',n?'gold':'')).join('')
@@ -317,10 +327,10 @@ function rosterMenu(){
 }
 function menu(){
  const s=r.settings,me=player(r.me)
- showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isParty()?(s.custom?'Custom deck':'House deck')+' · First to five':isLand()?'Next deal · '+landStatus():(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
- r.players.map(p=>`<div class="playerrow"><span>${esc(p.name)}${p.seat===r.host?' · Host':''}${p.away?' · Away':''}</span>${fmt(p.stack)} ${isHost()&&idle()&&!isLand()&&!isParty()&&!p.stack?btn('buy:'+p.seat,'Rebuy'):''}${isHost()&&p.seat!==r.me&&idle()?btn('kick:'+p.seat,'Remove','danger'):''}</div>`).join('')+
+ showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isParty()?(s.custom?'Custom deck':'House deck')+' · First to five':s.variant==='mahjong'?'Hong Kong · 3 fan minimum':isLand()?'Next deal · '+landStatus():(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
+ r.players.map(p=>`<div class="playerrow"><span>${esc(p.name)}${p.seat===r.host?' · Host':''}${p.away?' · Away':''}</span>${fmt(p.stack)} ${isHost()&&idle()&&!isLand()&&!isParty()&&s.variant!=='mahjong'&&!p.stack?btn('buy:'+p.seat,'Rebuy'):''}${isHost()&&p.seat!==r.me&&idle()?btn('kick:'+p.seat,'Remove','danger'):''}</div>`).join('')+
  (s.straddle?`<label class="line">Post when UTG · ${s.bb*2}<input id="mystraddle" class="switch" type="checkbox" ${me.straddle?'checked':''}></label>`:'')+
- `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()&&!isParty()?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
+ `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()&&!isParty()&&s.variant!=='mahjong'?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
  (!idle()?'<p class="hint">Leave or change games between hands.</p>':''),'menu')
 }
 // The composer lives outside the game renderer so deals never clear a draft.
@@ -443,6 +453,9 @@ document.addEventListener('click',async e=>{
  if(!r)return
  const me=player(r.me),h=r.hand,l=r.legal
  switch(a){
+  case 'sortRack':rackOrder.reset(rackKey());render();return
+  case 'mjpick':case 'mjdiscard':case 'mjwin':case 'mjkong':case 'mjcall':case 'mjscore':
+   return mjClick(a,n)
   case 'prompt':case 'answer':case 'favorite':{
    const slot=a==='answer'?1:0
    selected[slot]=n
@@ -501,7 +514,7 @@ document.addEventListener('click',async e=>{
    return
   case 'roster':return rosterMenu()
   case 'leave':{
-   const note=offline?'Leaving ends this practice session.':`Your seat will open. Rejoin table <b>${r.code}</b> in this browser to restore your ${isLand()||isParty()?'score':'chip stack'}. Rooms expire after 24 hours of inactivity.`
+   const note=offline?'Leaving ends this practice session.':`Your seat will open. Rejoin table <b>${r.code}</b> in this browser to restore your ${isLand()||isParty()||r.settings.variant==='mahjong'?'score':'chip stack'}. Rooms expire after 24 hours of inactivity.`
    showModal('Leave table?',`<p>${note}</p><div class="dialogBtns">${btn('close','Cancel')}${btn('exit','Leave table','danger')}</div>`,'confirm')
    return
   }

@@ -129,7 +129,7 @@ function play(room, seat, indices) {
   if (!Array.isArray(indices) || !indices.length || indices.length > state.cards.length ||
       new Set(indices).size !== indices.length ||
       indices.some(i => !Number.isInteger(i) || i < 0 || i >= state.cards.length))
-    throw new Error('Select cards from your hand only once')
+    throw new Error('Choose each card only once')
   const selected = indices.map(i => state.cards[i]).sort(byRank)
   const move = combo(selected, h.four)
   if (!move) throw new Error('Those cards do not form a legal combination')

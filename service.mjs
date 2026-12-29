@@ -1,4 +1,6 @@
 import {startParty,actParty,viewParty,legalParty,autoParty,customPack} from './party.mjs'
+import {startMJ,actMJ,legalMJ,viewMJ,autoMJ} from './mahjong.mjs'
+const mj=r=>r.settings.variant==='mahjong'
 const party=r=>r.settings.variant==='party'
 import {startLand,actLand,legalLand,viewLand} from "./landlord.mjs"
 import {start,act,legal,view} from './engine.mjs'
@@ -9,6 +11,7 @@ const makeCode=()=>String(Math.floor(crypto.getRandomValues(new Uint32Array(1))[
 function requireThat(ok, message) { if(!ok) throw Error(message) }
 function settings(input={}) {
   const {variant, sb, bb, stack, ante, capacity, bounty, straddle}=input
+  if(variant==='mahjong')return {variant,capacity:4,stack:0}
   if(variant==='party')return {variant,capacity:10,stack:0}
   if(variant==='land3'||variant==='land4')return {variant,capacity:4,stack:0}
   const valid=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi
@@ -57,11 +60,13 @@ function syncLand(r){
 const atSeat=(r,s)=>r.players.find(p=>p.seat===s)
 function advance(r, now){
   r.turn++
+  if(mj(r)&&r.hand?.phase==='claim'){r.deadline=now+15000;return}
   if(party(r)&&r.hand?.phase==='pick'){r.deadline=now+60000;return}
   r.deadline=playing(r)?now+(atSeat(r,r.hand.actor).bot?1050:60000):0
 }
 function expire(r,now){
   if(!r.deadline||now<r.deadline)return false
+  if(mj(r)){autoMJ(r);advance(r,now);return true}
   if(party(r)){autoParty(r);advance(r,now);return true}
   const s=r.hand.actor,p=atSeat(r,s), l=(land(r)?legalLand:legal)(r,s)
   if(land(r)){
@@ -94,12 +99,13 @@ function change(r,p,b,now){
   switch(b.op){
     case 'deal':
       hostOnly();between();current()
-      archive(r);(party(r)?startParty:land(r)?startLand:start)(r);advance(r,now);break
+      archive(r);(mj(r)?startMJ:party(r)?startParty:land(r)?startLand:start)(r);advance(r,now);break
     case 'act':
       current()
-      ;(party(r)?actParty:land(r)?actLand:act)(r,p.seat,b.action,b.amount)
+      const claims=mj(r)&&r.hand?.phase==='claim'
+      ;(mj(r)?actMJ:party(r)?actParty:land(r)?actLand:act)(r,p.seat,b.action,b.amount)
       // All simultaneous submissions share one phase token and deadline.
-      if(!party(r)||r.hand.phase!=='pick')advance(r,now)
+      if(!(claims&&r.hand.phase==='claim')&&!(party(r)&&r.hand.phase==='pick'))advance(r,now)
       break
     case 'bot':
       hostOnly();between()
@@ -109,7 +115,7 @@ function change(r,p,b,now){
     case 'straddle':
       requireThat(r.settings.straddle,'Straddles disabled');p.straddle=!!b.value;break
     case 'rebuy':
-      between();requireThat(!party(r)&&!land(r),'This game uses points')
+      between();requireThat(!mj(r)&&!party(r)&&!land(r),'This game uses points')
       { const q=host&&b.seat!=null?atSeat(r,b.seat):p
         requireThat(q?.stack===0,'Rebuy when out of chips')
         q.stack=r.settings.stack;q.buyins++;q.away=false }
@@ -146,7 +152,7 @@ function change(r,p,b,now){
          ante:b.settings?.ante??Math.min(old.ante,old.stack),
          bounty:b.settings?.bounty??old.allowBounty??old.bounty,
          straddle:b.settings?.straddle??old.allowStraddle??old.straddle})
-       requireThat(!party(r)&&next.variant!=='party'&&!land(r)&&!land({settings:next}),'Start a new table to change game families')
+       requireThat(!mj(r)&&next.variant!=='mahjong'&&!party(r)&&next.variant!=='party'&&!land(r)&&!land({settings:next}),'Start a new table to change game families')
        archive(r);r.settings=next;r.turn++}
       break
     case 'chat': {
@@ -165,8 +171,8 @@ function change(r,p,b,now){
 function snapshot(r,p,now){
   return {code:r.code,me:p.seat,host:r.host,claimable:now-r.hostSeen>90000,
     players:r.players.map(({token,sent,...publicInfo})=>publicInfo),
-    settings:r.settings,turn:r.turn,number:r.number,button:r.button,now,deadline:r.deadline,
-    chat:r.chat,history:r.history,hand:(party(r)?viewParty:land(r)?viewLand:view)(r,p.seat),legal:(party(r)?legalParty:land(r)?legalLand:legal)(r,p.seat)}
+    settings:r.settings,...(mj(r)?{matchOver:r.mjRotation===16}:{}),turn:r.turn,number:r.number,button:r.button,now,deadline:r.deadline,
+    chat:r.chat,history:r.history,hand:(mj(r)?viewMJ:party(r)?viewParty:land(r)?viewLand:view)(r,p.seat),legal:(mj(r)?legalMJ:party(r)?legalParty:land(r)?legalLand:legal)(r,p.seat)}
 }
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 export async function handler(request,env){

@@ -66,7 +66,7 @@ test('the fourth player sees a waiting message, then gets a playable rack on the
  r.players.push({seat:3,name:'P3',stack:0})
  r.hand=viewLand(room,3)
  const renderRoom=runInNewContext(source.slice(source.indexOf('function render('),source.indexOf('function removeButton('))+';render',{
-  $,r,document:{title:'Riverclub'},crest:'',esc:String,games:{},icon:String,btn:String,cards,
+  $,r,document:{title:'Riverclub'},crest:'',esc:String,games:{},icon:String,btn:String,cards,landRack:runInNewContext(render+";landRack",{r,selected:[],rackOrder:{indices:(key,values)=>values.map((_,i)=>i)}}),
   isLand:()=>true,drawGame:()=>false,isParty:()=>false,offline:false,chatBadge(){},middle:()=>'',seat:()=>'',tick(){},
   activeModal:'',nameOf:String,player:n=>r.players[n],ready:()=>4,idle:()=>false
  })

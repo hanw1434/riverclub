@@ -2,10 +2,10 @@
 import {readFileSync as read,writeFileSync as write,mkdirSync as mkdir,copyFileSync,existsSync} from 'node:fs'
 const source=f=>read(f,'utf8')
 const mod=(f,names)=>`const {${names}}=(()=>{\n${source(f+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')}\nreturn {${names}}})()\n`
-const server=mod('settle','settle')+mod('engine','start,act,legal,view')+mod('combos','combo,beats,suggest')+mod('landlord','startLand,actLand,legalLand,viewLand')+mod('party','startParty,actParty,viewParty,legalParty,autoParty,customPack')+mod('service','handler')
+const server=mod('settle','settle')+mod('engine','start,act,legal,view')+mod('combos','combo,beats,suggest')+mod('landlord','startLand,actLand,legalLand,viewLand')+mod('party','startParty,actParty,viewParty,legalParty,autoParty,customPack')+mod('mahjong-score','scoreMJ')+mod('mahjong','startMJ,actMJ,legalMJ,viewMJ,autoMJ')+mod('service','handler')
 const brand=JSON.parse(source('brand.json')).replaceAll('&','&amp;')
-const html=source('index.html').replaceAll('__BRAND__',()=>brand).replace('/*STYLE*/',()=>source('app.css'))
-const app=source('client.js')
+const html=source('index.html').replaceAll('__BRAND__',()=>brand).replace('/*STYLE*/',()=>['app.css','tiles.css','mahjong.css','rack.css'].map(source).join('\n'))
+const app=['tiles.js','rack.js','mahjong-ui.js','client.js'].map(source).join('\n;\n')
 const jpg=read('river.jpg').toString('base64')
 mkdir('dist/server',{recursive:true})
 mkdir('dist/.openai',{recursive:true})
