@@ -570,3 +570,31 @@ test('Mahjong online seats, timer, chat, simultaneous calls, privacy and rejoini
  assert.equal(back.players.find(p=>p.seat===back.me).stack,r.players.find(p=>p.seat===1).stack)
  assert.equal(back.history.length,1)
 })
+
+test('only the Mahjong host may toggle flowers between hands and the option syncs to guests',async t=>{
+ const {host,ok,post}=await fixture(t,'mahjong')
+ assert.equal(host.settings.flowers,true)
+ for(let i=1;i<4;i++)await ok(i,'join',{name:'P'+i})
+ assert.equal((await post(1,'flowers',{turn:host.turn,value:false})).ok,false)
+ assert.equal((await post(0,'flowers',{turn:host.turn,value:'false'})).ok,false)
+ const disabled=await ok(0,'flowers',{turn:host.turn,value:false})
+ assert.equal((await ok(2,'state')).settings.flowers,false)
+ const deal=await ok(0,'deal',{turn:disabled.turn})
+ assert.equal(deal.hand.remaining,83)
+ assert.equal((await post(0,'flowers',{turn:deal.turn,value:true})).ok,false)
+ let r=deal
+ const real=Date.now
+ t.after(()=>{Date.now=real})
+ for(let turn=0;turn<250&&r.hand.phase!=='complete';turn++){
+  const time=r.deadline+1
+  Date.now=()=>time
+  r=await ok(0,'state')
+ }
+ assert.equal(r.hand.phase,'complete')
+ const on=await ok(0,'flowers',{turn:r.turn,value:true})
+ assert.equal(on.settings.flowers,true)
+ assert.deepEqual(on.players,r.players)
+ assert.deepEqual(on.hand.result,r.hand.result)
+ assert.equal(on.number,r.number)
+ assert.equal((await ok(0,'deal',{turn:on.turn})).number,r.number+1)
+})

@@ -87,3 +87,13 @@ test('Mahjong limit patterns require their exact shapes and displace ordinary bo
   limit(flat,'Heavenly hand',{heaven:true,self:true})
   limit(flat,'Earthly hand',{earth:true})
 })
+
+test('removing bonus tiles also removes the no-flowers fan from the minimum',()=>{
+ const on=scoreMJ({tiles:flat})
+ const off=scoreMJ({tiles:flat,withFlowers:false})
+ assert.equal(on.fan,3)
+ assert.equal(on.base,8)
+ assert.equal(off.fan,2)
+ assert.equal(off.base,0)
+ assert.equal(scoreMJ({tiles:flat,withFlowers:false,flowers:[34]}),null)
+})

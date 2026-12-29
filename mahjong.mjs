@@ -7,8 +7,8 @@ const sorted=a=>a.sort((a,b)=>a-b)
 const count=(a,t)=>a.filter(x=>x===t).length
 const label=t=>t<27?(t%9+1)+' '+['characters','bamboo','dots'][Math.floor(t/9)]:
   [...winds,'red dragon','green dragon','white dragon'][t-27]
-function wall(){
- const a=Array.from({length:144},(_,i)=>i<136?Math.floor(i/4):i-102)
+function wall(withFlowers){
+ const a=Array.from({length:withFlowers?144:136},(_,i)=>i<136?Math.floor(i/4):i-102)
  const buf=new Uint32Array(160)
  let pos=0
  for(let i=a.length;i>1;i--){
@@ -49,7 +49,8 @@ export function startMJ(r){
  }
  const rotation=r.mjRotation??0, dealer=rotation%4, round=Math.floor(rotation/4)
  r.button=dealer;r.number++
- const h=r.hand={dealer,round,wall:wall(),seats:{},calls:0,log:[winds[round]+' round · '+name(r,dealer)+' is East'],result:null,latest:null}
+ const withFlowers=r.settings?.flowers!==false
+ const h=r.hand={dealer,round,withFlowers,wall:wall(withFlowers),seats:{},calls:0,log:[winds[round]+' round · '+name(r,dealer)+' is East · '+(withFlowers?'144 tiles':'136 tiles')],result:null,latest:null}
  for(let s=0;s<4;s++)h.seats[s]={wind:next(s,4-dealer),tiles:[],melds:[],flowers:[],river:[],draws:0}
  for(let i=0;i<52;i++)drawTile(h,h.seats[next(dealer,i)])
  for(const p of Object.values(h.seats))sorted(p.tiles)
@@ -58,7 +59,7 @@ export function startMJ(r){
 function value(h,s,t=null,rob=false){
  const p=h.seats[s],self=t==null
  const first=self&&!h.calls&&p.draws===1
- return scoreMJ({tiles:self?p.tiles:[...p.tiles,t],melds:p.melds,flowers:p.flowers,
+ return scoreMJ({tiles:self?p.tiles:[...p.tiles,t],melds:p.melds,flowers:p.flowers,withFlowers:h.withFlowers!==false,
   wind:p.wind,round:h.round,self,last:!h.wall.length,replacement:self&&h.replacement,rob,
   heaven:first&&s===h.dealer,earth:first&&s!==h.dealer})
 }

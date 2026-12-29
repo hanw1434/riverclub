@@ -11,7 +11,7 @@ const makeCode=()=>String(Math.floor(crypto.getRandomValues(new Uint32Array(1))[
 function requireThat(ok, message) { if(!ok) throw Error(message) }
 function settings(input={}) {
   const {variant, sb, bb, stack, ante, capacity, bounty, straddle}=input
-  if(variant==='mahjong')return {variant,capacity:4,stack:0}
+  if(variant==='mahjong')return {variant,capacity:4,stack:0,flowers:input.flowers!==false}
   if(variant==='party')return {variant,capacity:10,stack:0}
   if(variant==='land3'||variant==='land4')return {variant,capacity:4,stack:0}
   const valid=(v,lo,hi)=>Number.isSafeInteger(v)&&v>=lo&&v<=hi
@@ -112,6 +112,12 @@ function change(r,p,b,now){
       join(r,null,['Aspen','Maple','Cedar','Birch','Larch','Spruce','Alder','Willow','Pine','Fir','Yew'].map(n=>n+' AI').find(n=>!r.players.some(q=>n===q.name)),true)
       break
     case 'away':p.away=!!b.value;break
+    case 'flowers':
+      hostOnly();between();current()
+      requireThat(mj(r)&&typeof b.value==='boolean','Choose a Mahjong tile set')
+      r.settings.flowers=b.value
+      r.turn++
+      break
     case 'straddle':
       requireThat(r.settings.straddle,'Straddles disabled');p.straddle=!!b.value;break
     case 'rebuy':

@@ -127,3 +127,19 @@ test('last discard can only win, draws repeat East, North ends on rotation and r
  assert.equal(r.hand.round,0)
  assert.ok(r.players.every(p=>!p.stack))
 })
+
+test('flower-free deals contain exactly 136 regular tiles and no replacements for flowers',()=>{
+ const r=room(true)
+ r.hand=null
+ r.settings={flowers:false}
+ for(let i=0;i<8;i++){
+  startMJ(r)
+  const h=r.hand
+  assert.equal(h.wall.length,83)
+  const all=h.wall.concat(...Object.values(h.seats).map(p=>p.tiles))
+  assert.deepEqual(all.sort((a,b)=>a-b),full.slice(0,136))
+  while(h.phase!=='complete')autoMJ(r)
+  assert.ok(Object.values(h.seats).every(p=>p.flowers.length===0))
+  assert.ok(!h.result.score?.patterns.some(pattern=>/flower|season/i.test(pattern)))
+ }
+})

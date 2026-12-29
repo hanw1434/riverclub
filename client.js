@@ -37,7 +37,7 @@ function rules(v=r?.settings.variant||$('game').value){
   drawmaha:drawRules+'The other half goes to the best high hand using all five private cards. You can win both halves.',
   draw27:drawRules+'The other half goes to the lowest five private cards. Aces are high. Pairs, straights and flushes count against you. An unsuited 7–5–4–3–2 is best. There is no qualifying cutoff.',
   red:'Play no-limit Hold’em through the turn. Bet on every river card. A heart or diamond adds another community card after betting. A club or spade ends the run after its betting round. Use the best five cards from your two cards and the entire board. <a target="_blank" rel="noreferrer" href="https://www.theasianpokertour.com/info/poker-rules/redriverholdem">Asian Poker Tour rules</a>',
-  mahjong:'Hong Kong Old Style · Riverclub house rules. Four players, 144 tiles and a three-fan minimum. Win the match by finishing four wind rounds with the most points.',
+  mahjong:'Hong Kong Old Style · Riverclub house rules. Four players, 136 or 144 tiles and a three-fan minimum. Win the match by finishing four wind rounds with the most points.',
   party:'3–10 players. Each round offers two prompts. Everyone except the judge chooses one prompt and one private answer. Submit before the timer runs out. The judge sees the shuffled pairs without names and awards one point to a favorite. The judge rotates each round. First to five wins. Practice players and expired timers make random choices.',
   nlh:'Two private cards. Use any five of your cards and the five on the board. Play preflop, flop, turn and river. A no-limit raise can put your entire stack in play.',
   plo:'Four private cards. Use exactly two from your hand and three from the board. The maximum raise adds the size of the pot after your call.',
@@ -72,18 +72,22 @@ $('nickname').value=get('name')||''
 function configure(){
  const v=$('game').value,bomb=v==='bomb'
  $('joining').hidden=!joining;$('creating').hidden=joining
+ $('mjOptions').hidden=v!=='mahjong'
+ $('tileCount').textContent=$('flowers').checked?'144 tiles':'136 tiles'
  $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party'||v==='mahjong';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
  $('borow').hidden=!['nlh','pine','red'].includes(v);$('strow').hidden=bomb
  $('detail').hidden=!(land(v)||v==='mahjong'||v==='pine'||v==='party'||v==='red'||drawGame(v)||bomb)
- $('detail').textContent=v==='mahjong'?'Hong Kong Old Style · Four winds, 144 tiles, three fan to win. Play with friends or fill empty seats with practice players.':drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'Three players use one deck. A fourth player adds a second deck on the next deal. Everyone keeps their points.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
+ $('detail').textContent=v==='mahjong'?'Hong Kong Old Style · Four winds, three fan to win. Turning off flowers and seasons removes all eight bonus tiles and their scoring bonuses.':drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'Three players use one deck. A fourth player adds a second deck on the next deal. Everyone keeps their points.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
  for(const input of $('creating').querySelectorAll('input'))input.disabled=!!input.closest('[hidden]')
  for(const el of document.querySelectorAll('.tabs button'))el.classList.toggle('on',joining===(el.dataset.do==='join'))
  $('submit').textContent=joining?'Join table':'Create table'
  $('code').required=joining
 }
 $('game').onchange=configure
+$('flowers').onchange=configure
 function readSettings(){
  const v=$('game').value
+ if(v==='mahjong')return {variant:v,flowers:$('flowers').checked}
  return {variant:v,sb:v==='bomb'?Math.max(1,Math.floor(+$('bb').value/2)):+$('sb').value,bb:+$('bb').value,stack:+$('stack').value,ante:v==='bomb'?+$('ante').value:Math.min(+$('stack').value,5 * +$('bb').value),capacity:+$('cap').value,bounty:$('bounty').checked,straddle:$('straddle').checked}
 }
 async function post(payload){
@@ -329,6 +333,7 @@ function menu(){
  const s=r.settings,me=player(r.me)
  showModal('Table',`<p>${games[s.variant]} · ${r.players.length}/${s.capacity}</p><div class="hint">${isParty()?(s.custom?'Custom deck':'House deck')+' · First to five':s.variant==='mahjong'?'Hong Kong · 3 fan minimum':isLand()?'Next deal · '+landStatus():(s.variant==='bomb'?'Ante '+s.ante+' · Min bet '+s.bb:s.sb+' / '+s.bb)+' · Buy-in '+s.stack+(s.bounty?' · 7–2 bounty':'')}</div>`+
  r.players.map(p=>`<div class="playerrow"><span>${esc(p.name)}${p.seat===r.host?' · Host':''}${p.away?' · Away':''}</span>${fmt(p.stack)} ${isHost()&&idle()&&!isLand()&&!isParty()&&s.variant!=='mahjong'&&!p.stack?btn('buy:'+p.seat,'Rebuy'):''}${isHost()&&p.seat!==r.me&&idle()?btn('kick:'+p.seat,'Remove','danger'):''}</div>`).join('')+
+ (s.variant==='mahjong'?`<label class="line">Flowers &amp; seasons <small>${s.flowers===false?136:144} tiles</small><input id="tableFlowers" class="switch" type="checkbox" ${s.flowers===false?'':'checked'} ${isHost()&&idle()?'':'disabled'}></label>`:'')+
  (s.straddle?`<label class="line">Post when UTG · ${s.bb*2}<input id="mystraddle" class="switch" type="checkbox" ${me.straddle?'checked':''}></label>`:'')+
  `<div class="dialogBtns">${btn('rules','Rules')}${btn('history','Hand history')}${btn('away',me.away?'Sit in':'Sit out next hand')}${!isHost()&&r.claimable?btn('claim','Take over as host'):''}${isHost()&&idle()&&!isLand()&&!isParty()&&s.variant!=='mahjong'?btn('switch','Change game'):''}${btn('leave','Leave table','danger',!idle())}</div>`+
  (!idle()?'<p class="hint">Leave or change games between hands.</p>':''),'menu')
@@ -435,6 +440,16 @@ document.addEventListener('input',e=>{
  }
 })
 document.addEventListener('change',e=>{
+ if(e.target.id==='tableFlowers'){
+  if(busy){menu();return}
+  e.target.disabled=true
+  send('flowers',{value:e.target.checked}).finally(()=>{
+   if(activeModal==='menu'&&$('tableFlowers')?.disabled&&idle()&&isHost()){
+    $('tableFlowers').checked=r.settings.flowers!==false
+    $('tableFlowers').disabled=false
+   }
+  })
+ }
  if(e.target.id==='mystraddle')send('straddle',{value:e.target.checked})
  if(e.target.id==='amount')adjust(+e.target.value)
 })

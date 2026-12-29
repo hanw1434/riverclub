@@ -33,11 +33,11 @@ function split(counts, pungs, visit) {
   }
 }
 
-export function scoreMJ({tiles, melds = [], flowers = [], wind = 0, round = 0,
+export function scoreMJ({tiles, melds = [], flowers = [], withFlowers = true, wind = 0, round = 0,
   self, last, replacement, rob, heaven, earth}) {
   if (!Array.isArray(tiles) || !Array.isArray(melds) || melds.length > 4 ||
       tiles.length !== 14 - 3 * melds.length || !melds.every(validSet)) return null
-  if (!Array.isArray(flowers) || new Set(flowers).size !== flowers.length ||
+  if (!Array.isArray(flowers) || (!withFlowers && flowers.length) || new Set(flowers).size !== flowers.length ||
       !flowers.every(t => Number.isInteger(t) && t >= 34 && t <= 41)) return null
   const all = tiles.concat(...melds.map(m => m.tiles))
   const copies = Array(34).fill(0)
@@ -89,9 +89,9 @@ export function scoreMJ({tiles, melds = [], flowers = [], wind = 0, round = 0,
     if (replacement) add('Kong replacement')
     if (rob) add('Robbing a kong')
     if (last) add(self ? 'Last draw' : 'Last discard')
-    if (!flowers.length) add('No flowers or seasons')
+    if (withFlowers && !flowers.length) add('No flowers or seasons')
     else if (flowers.length === 8) add('All flowers and seasons', 8)
-    else for (const [start, name] of [[34,'flower'], [38,'season']]) {
+    else if (flowers.length) for (const [start, name] of [[34,'flower'], [38,'season']]) {
       if (flowers.filter(t => t >= start && t < start + 4).length === 4) add('All ' + name + 's', 2)
       else if (flowers.includes(start + wind)) add('Seat ' + name)
     }

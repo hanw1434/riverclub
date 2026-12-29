@@ -26,6 +26,7 @@
 <div id="joining" hidden><label>Table code<input id="code" maxlength="1200" placeholder="4-digit code or invite link" autocomplete="off"></label></div>
 <div id="creating">
 <label>Game<span class="field game"><svg class="icon"><use href="#cards"/></svg><select id="game"></select><svg class="icon end"><use href="#down"/></svg></span></label>
+<label class="line" id="mjOptions" hidden>Flowers &amp; seasons <small id="tileCount">144 tiles</small><input class="switch" type="checkbox" id="flowers" checked></label>
 <div id="poker">
 <div class="grid"><label id="sbl">Small blind<input id="sb" type="number" value="10" min="1" required></label><label id="bbl">Big blind<input id="bb" type="number" min="1" value="20" required></label><label id="antel" hidden>Ante<input id="ante" type="number" value="100" min="1"></label><label>Buy-in<input id="stack" type="number" min="2" max="100000000" value="2000" required></label></div>
 <div class="line seats">Max players<div class="step"><button type="button" aria-label="Fewer players" data-do="less">−</button><output id="cap">6</output><button type="button" aria-label="More players" data-do="more">+</button></div></div>
