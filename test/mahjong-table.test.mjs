@@ -66,3 +66,16 @@ test('tile faces have distinct artwork and accessible names',()=>{
  assert.equal(new Set(values.map(mjName)).size,43)
  for(const t of values)assert.doesNotMatch(mjFace(t),/undefined|NaN/)
 })
+test('Wan ranks pair each Chinese inscription with its correct corner number',()=>{
+ const {mjFace,mjName}=client({})
+ const shapes=new Set()
+ Array.from('一二三四伍六七八九').forEach((rank,i)=>{
+  const face=mjFace(i)
+  assert.ok(face.includes('data-wan="'+rank+'万"'))
+  assert.equal(face.match(/<text class="mj-corner"[^>]*>(\d+)<\/text>/)?.[1],String(i+1))
+  assert.equal(mjName(i),(i+1)+' of characters')
+  shapes.add(face.match(/<path d="([^"]+)"/)[1])
+ })
+ assert.equal(shapes.size,9)
+ assert.doesNotMatch(mjFace(null),/mj-corner|data-wan/)
+})

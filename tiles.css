@@ -10,3 +10,4 @@
 .mj-tile .mj-glyph{font-family:"Songti SC","STSong","SimSun","Noto Serif CJK TC","PingFang TC","Microsoft YaHei",serif;font-weight:700}
 .mj-tile .mj-index{font-family:Georgia,"Times New Roman",serif;font-weight:700}
 .mj-tile:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 1px 0 white,inset 0 -1px 1px #7b6d422b}
+.mj-tile .mj-corner{font:700 25px Arial,sans-serif;font-variant-numeric:tabular-nums}
