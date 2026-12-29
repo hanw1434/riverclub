@@ -77,10 +77,15 @@ function configure(){
  $('custom').hidden=v!=='party';$('poker').hidden=land(v)||v==='party'||v==='mahjong';$('sbl').hidden=bomb;$('bbl').firstChild.data=bomb?'Min bet':'Big blind';$('antel').hidden=!bomb
  $('borow').hidden=!['nlh','pine','red'].includes(v);$('strow').hidden=bomb
  $('detail').hidden=!(land(v)||v==='mahjong'||v==='pine'||v==='party'||v==='red'||drawGame(v)||bomb)
- $('detail').textContent=v==='mahjong'?'Hong Kong Old Style · Four winds, three fan to win. Turning off flowers and seasons removes all eight bonus tiles and their scoring bonuses.':drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'Three players use one deck. A fourth player adds a second deck on the next deal. Everyone keeps their points.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
+ $('detailIcon').setAttribute('href',v==='mahjong'?'#tiles':land(v)?'#pack':'#cards')
+ $('gameNote').textContent=v==='mahjong'?'Hong Kong Old Style · 3 fan to win. Switching off flowers and seasons removes all eight tiles and their bonuses.':drawGame(v)?'Pot-limit · Draw after flop betting. Split between Omaha high and '+(v==='draw27'?'2–7 low':'five-card high')+'. Up to eight players per hand. Extra players take turns sitting out.':v==='red'?'No-limit Hold’em · Each red river adds another card and betting round. The first black river ends the run.':v==='party'?'3–10 players · Pick one of two prompts and pair it with your funniest answer. A rotating judge picks the winner. First to five points wins.':land(v)?'One deck for three players, two for four. Scores carry over when the table size changes.':bomb?'Every hand starts with an ante and two flops.':'Discard one card face up after the river is dealt, starting with the small blind.'
  for(const input of $('creating').querySelectorAll('input'))input.disabled=!!input.closest('[hidden]')
- for(const el of document.querySelectorAll('.tabs button'))el.classList.toggle('on',joining===(el.dataset.do==='join'))
- $('submit').textContent=joining?'Join table':'Create table'
+ for(const el of document.querySelectorAll('.tabs button')){
+  const active=joining===(el.dataset.do==='join')
+  el.classList.toggle('on',active)
+  el.setAttribute('aria-pressed',String(active))
+ }
+ $('submitText').textContent=joining?'Join table':'Create table'
  $('code').required=joining
 }
 $('game').onchange=configure
@@ -179,26 +184,26 @@ function card(c,index,action){
  const suit={s:'♠',d:'♦',c:'♣',h:'♥'}[c?.[1]]
  const label=joker?(high?'Colorful joker (high)':'Black joker (low)'):c||'Face down'
  const cls='card '+(!c?'back':joker?(high?'joker colorful':'joker black'):'hd'.includes(c[1])?'red':'')
- const body=!c?'':joker?'<span class="joker-rank">J</span>'+jokerCap:rank+'<i>'+suit+'</i>'
+ const body=!c?'<svg class="back-mark" aria-hidden="true"><use href="#crest"/></svg>':joker?'<span class="joker-rank">J</span>'+jokerCap:rank+'<i>'+suit+'</i>'
  return action?`<button data-index="${index}" data-do="${action}:${index}" aria-label="${label}" aria-pressed="${selected.includes(index)}" class="${cls} ${selected.includes(index)?'selected':''}">${body}</button>`:`<span class="${cls}" aria-label="${label}">${body}</span>`
 }
 function cards(a,cls='',action=''){return `<div class="cards ${cls}">${a.map((c,i)=>card(c,i,action)).join('')}</div>`}
 function rackKey(){return r.code+'-'+r.me+'-'+r.number}
 function landRack(values,action){
  const key=rackKey()
- return '<div class="cards rack" aria-label="Drag cards to rearrange" data-rack="'+key+'">'+rackOrder.indices(key,values).map(i=>card(values[i],i,action)).join('')+'</div>'
+ return '<div class="cards rack" style="--count:'+values.length+';--half:'+Math.ceil(values.length/2)+'" aria-label="Drag cards to rearrange" data-rack="'+key+'">'+rackOrder.indices(key,values).map(i=>card(values[i],i,action)).join('')+'</div>'
 }
 function results(h){
  return '<div class="results">'+(h.winners.map(w=>`${nameOf(w.seat)} +${fmt(w.amount)} · ${esc(w.description)}`).join('<br>')||'All passed · Redeal')+'</div>'
 }
 function landStatus(){
  const n=ready()
- if(n<3)return n+' of 3 needed to start'
+ if(n<3)return n+' of 3 players ready'
  return n===4?'4 ready · Two decks':'3 ready · One deck'+(r.players.length===4?'':' · 1 open seat')
 }
 function middle(){
  const h=r.hand
- if(!h)return crest+`<h2>${games[r.settings.variant]}</h2><div class="hint">${isLand()?landStatus():ready()+' of '+r.settings.capacity+' players ready'}</div>`+(offline?'':btn('invite',icon('copy')+'Invite players'))
+ if(!h)return crest+`<h2>${isLand()?games[r.settings.variant].split(' · ')[0]:games[r.settings.variant]}</h2><div class="hint">${isLand()?landStatus():ready()+' of '+r.settings.capacity+' players ready'}</div>`+(offline?'':btn('invite',icon('copy')+'Invite players'))
  if(isLand()){
   // The lead survives a trick reset, even though previous becomes empty.
   const reserve=h.leader==null&&h.phase!=='complete'?cards(h.kitty,'mini'):''
@@ -222,7 +227,7 @@ function seat(p,i,n){
  if(h?.resting?.includes(p.seat))status='Resting this deal'
  if(isLand()&&st)status=st.cards.length+' cards'+(st.last?' · '+st.last:'')
  if(!isLand()&&st?.bet&&!st.folded)status=st.last.includes('all-in')?'All-in '+st.bet:st.last.startsWith('Calls')?'Call · '+st.bet:st.last
- return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':mine&&r.legal?.draw?'swap':''):''}<div class="plaque"><span class="name">${badge}${esc(p.name)}${mine?' (you)':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
+ return `<section class="seat ${mine?'mine':''} ${p.seat===h?.actor?'active':''} ${st?.folded?'folded':''} ${h?.winners.some(w=>w.seat===p.seat)?'win':''}" style="left:${x}%;top:${y}%;--px:${px}%;--py:${py}%">${!isLand()&&st&&(!st.folded||mine)?cards(st.cards,'hand',mine&&r.legal?.discard?'discard':mine&&r.legal?.draw?'swap':''):''}<div class="plaque"><span class="seat-mark" aria-hidden="true" style="--tone:${[163,209,24,339,251,188,51,127,352,197][p.seat]}">${esc(Array.from(p.name)[0]?.toUpperCase())}</span><span class="name">${badge}${esc(p.name)}${mine?'<span class="self-label"> (you)</span>':''}</span><b>${fmt(p.stack)}${isLand()?' pts':''}</b><small>${esc(status)}</small>${st?.discard?cards([st.discard],'discard mini'):''}</div></section>`
 }
 function renderParty(){
  const h=r.hand,l=r.legal,me=player(r.me),stage=$('stage')
@@ -259,7 +264,7 @@ function renderParty(){
    if(r.players.length<10)actions+=btn('bot',icon('plus')+'Add practice player')
    actions+=btn('deal',!h?'Start round':r.players.some(p=>p.stack>=5)?'New game':'Next round','gold',ready()<3)
   }else actions+=r.claimable?btn('claim','Take over as host'):'Waiting for '+nameOf(r.host)
- }else actions='<span class="clock" id="clock"></span>'+actions
+ }else actions='<span class="clock" id="clock" aria-label="Time remaining"></span>'+actions
  const reset=stage.dataset.phase!==h?.phase
  stage.dataset.phase=h?.phase||''
  stage.className='party'
@@ -301,7 +306,7 @@ function render(){
    else html+='<span>'+(p.away?'Sitting out':'Joining next deal · '+(ready()===4?'Two decks':'One deck'))+'</span>'
   }
   if(isLand()&&h.seats[r.me])html+=btn('sortRack','Sort')
-  html+='<span class="clock" id="clock"></span>'
+  html+='<span class="clock" id="clock" aria-label="Time remaining"></span>'
   if(!l)html+=`<span>${nameOf(h.actor)} ${h.phase==='bid'?'is bidding':h.phase==='discard'?'is discarding':h.phase==='draw'?'is drawing':'to act'}</span>`
   else if(l.bids)html+=l.bids.map(n=>btn('bid:'+n,n?n+' pt':'Pass',n?'gold':'')).join('')
   else if(isLand())html+=btn('hint','Hint')+btn('pass','Pass','',!l.pass)+btn('play','Play cards','gold',!selected.length)
@@ -574,7 +579,7 @@ async function boot(){
  if(joining)$('code').value=code
  configure()
  const len=document.title.length
- if(len>11)document.querySelector('h1').style.fontSize=Math.min(6,55/len)+'vw'
+ if(len>11)document.querySelector('h1').style.fontSize='min('+Math.min(140,845/len)+'px, '+(matchMedia('(max-width:900px)').matches?122:69)/len+'vw)'
  if(offline){
   joining=false;configure()
   document.querySelector('[data-do=join]').hidden=true
